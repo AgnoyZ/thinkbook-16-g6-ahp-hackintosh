@@ -24,9 +24,9 @@
 | --- | --- |
 | 进入 Recovery、EC 补丁 | 用户确认；日志支持 |
 | 内置键盘 | 用户确认可用，单次按键不连跳 |
-| ELAN06FA 触控板 | 指针移动和实体按压点击已由用户确认；TPDF、Precision Touchpad、Apple Multitouch 驱动链已出现 |
+| ELAN06FA 触控板 | 用户确认指针移动非常流畅、实体按压点击正常；TPDF、Precision Touchpad、Apple Multitouch 驱动链已出现 |
 | 触控板模式 | I2C 轮询；双指滚动尚未测试，轻点点击、其他手势和唤醒未验证 |
-| 外接 USB 键鼠 | 用户最新确认外接鼠标仍卡；USB 键盘本轮未反馈，不能认定连跳已解决；日志仍见 HID 服务超时 |
+| 外接 USB 键鼠 | 用户确认外接鼠标特别卡，与流畅的触控板形成对照；USB 键盘最新状态未确认；日志仍见 HID 服务超时 |
 | HIKSEMI 外置盘 | 能识别、手动挂载并写入诊断；仍有 UAS 请求中止及 diskutil list 超时 |
 | 低分辨率 | 1366x854 已生效，但用户未观察到卡顿改善 |
 | 780M 图形加速 | 尚无加速成功证据；RDNA3Driver、NootedRed 保持禁用 |
