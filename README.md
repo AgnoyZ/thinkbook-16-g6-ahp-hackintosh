@@ -1,63 +1,57 @@
 # ThinkBook 16 G6+ AHP 黑苹果实验 EFI
 
-> 实验存档，不是安装成功或完整硬件支持的承诺。状态截至 2026-10-30。
-> **用户已确认进入 macOS Recovery，但界面非常卡；尚未确认完成安装。**
-> 仓库配置已移除 SMBIOS 唯一标识，不能当作原始个人配置直接覆盖使用。
+> 状态截至 2026-10-30：用户已确认进入 Sonoma Recovery，内置键盘正常，触控板指针可以移动。
+> **USB 外设异常和磁盘服务超时仍未解决；尚未确认完成 macOS 安装。**
+> 仓库配置已移除机器唯一标识，不能原样覆盖个人启动配置。
 
-## 设备与安装目标
-- 联想 ThinkBook 16 G6+ AHP，型号 21LG。
-- AMD Ryzen 7 8845H，Radeon 780M 核显。
-- 日志内核为 Darwin 23.6.0，当前测试为 macOS Sonoma Recovery。
-- 计划将 macOS 安装到 HIKSEMI 256GB 外置 USB SSD，而非内置 Windows 盘。
-- 内置 YMTC 1TB NVMe Windows 启动分区不属于部署目标。
+## 设备与目标
+- 联想 ThinkBook 16 G6+ AHP（21LG），Ryzen 7 8845H / Radeon 780M。
+- 当前采集内核为 Darwin 23.6.0（23G93），macOS Sonoma Recovery。
+- 安装目标为 HIKSEMI 256GB 外置 USB SSD；不修改内置 Windows 盘的 EFI。
 
 ## 目录
-- `EFI/`：基于已能进入 Recovery 的 EC 测试版，保持原有高分辨率设置。
-- `EFI/OC/ACPI/SSDT-EC-ThinkBook.dsl`：本机路径适配的补丁源文件。
-- `variants/low-resolution/config.plist`：仅将分辨率改为 1366x854 的可选测试配置；尚无效果反馈。
-- `docs/STATUS.md`：实测边界与排障过程。
-- `docs/COMPONENTS.md`：随附组件与启用状态。
-- `THIRD_PARTY_NOTICES.md`：第三方文件归属与分发边界。
+- `EFI/`：最新用户反馈成功的 EC + PS/2 内置键盘 + ELAN06FA 触控板测试版的脱敏副本。
+- `EFI/OC/ACPI/SSDT-TPDF.dsl` / `.aml`：本机触控板局部状态方法补丁，必须配合 config 中的精确重命名。
+- `variants/`：EC、低分辨率、内置键盘、修复前 I2C 轮询历史对照；见各目录和 `variants/README.md`。
+- `scripts/collect-input.sh`：64 项、10 阶段的本地 Recovery 诊断采集脚本。
+- `tools/validate_repository.py`：离线 plist、依赖引用、标识清理、AML 校验检查。
+- `docs/STATUS.md`、`docs/COMPONENTS.md`：实测状态与组件启用列表。
+- `docs/DIAGNOSTICS.md`：采集、挂载排查及隐私边界。
+- `AGENTS.md`：每次修改必须校验、提交、推送并确认结果的项目规则。
 
-## 已验证与未验证
+## 实测边界
 | 项目 | 状态 |
 | --- | --- |
-| OpenCore 进入 Sonoma 内核 | 已由日志确认 |
-| 新 EC 补丁注入 | 已由日志确认 |
-| 进入 Recovery 界面 | 用户已确认 |
-| Recovery 流畅度 | 用户报告严重卡顿，未解决 |
-| macOS 安装完成 | 未验证 |
-| 780M 图形加速 | 未验证，当前图形驱动未启用 |
-| 内置键盘 / 触控板 | I2C、PS/2 驱动当前禁用，需外接输入设备 |
-| 音频、无线、蓝牙、睡眠 | 未完成验证 |
+| 进入 Recovery、EC 补丁 | 用户确认；日志支持 |
+| 内置键盘 | 用户确认可用，单次按键不连跳 |
+| ELAN06FA 触控板 | 指针移动已确认；TPDF、Precision Touchpad、Apple Multitouch 驱动链已出现 |
+| 触控板模式 | I2C 轮询；实体点击、双指滚动、全部手势、唤醒未完成用户验证 |
+| 外接 USB 键鼠 | 先前有卡顿/连跳；新日志仍见 HID 服务超时 |
+| HIKSEMI 外置盘 | 能识别、手动挂载并写入诊断；仍有 UAS 请求中止及 diskutil list 超时 |
+| 低分辨率 | 1366x854 已生效，但用户未观察到卡顿改善 |
+| 780M 图形加速 | 尚无加速成功证据；RDNA3Driver、NootedRed 保持禁用 |
+| 安装、网络、音频、蓝牙、睡眠 | 未完成验证 |
 
-## 关键配置
-真实 EC 路径经 Windows PnP 与本机 DSDT 核对为 `\_SB.PCI0.LPC0.EC0`。
-新增 `SSDT-EC-ThinkBook.aml` 在 `PCI0.LPC0` 下添加仅 Darwin 可见的假 EC；不关闭、不重命名真实 EC0。
-旧参考配置中指向 `PCI0.SBRG` 的 `SSDT-EC.aml` 仍保持禁用，不应混用。
+## 当前补丁和驱动
+真实 EC 为 `\_SB.PCI0.LPC0.EC0`；`SSDT-EC-ThinkBook.aml` 仅为 Darwin 添加假 EC，保留真实 EC0。
+PS/2 只启用控制器和键盘插件，PS/2 Mouse、Trackpad 与其 VoodooInput 副本保持禁用。
+I2C 启用 Services、控制器、其 VoodooInput 和 HID；GPIO 仍禁用，保留 `-vi2c-force-polling`。
 
-`USBToolBox.kext` 与 `UTBDefault.kext` 已启用，作为临时 USB 方案。
-`UTBMap.kext`、`USBPorts.kext` 仍禁用，不应把随附参考映射视为本机定制结果。
-`RDNA3Driver.kext` 与 `NootedRed.kext` 仍禁用；文件存在不代表已适配或提供加速。
-源码配置使用调试输出及降低系统安全限制的实验参数，不能视为安全的日常生产配置。
+`SSDT-TPDF.aml` 配合唯一 33 字节 DSDT 匹配，将本机 TPDF 的 `_STA` 重命名为 `XSTA`。
+Darwin 下仅绕过 TPDF 的 Windows TPOS 条件，仍要求原有 TPID=6；其他系统执行原方法。
+该补丁不是通用机型方案；BIOS/ACPI 变化后必须重新核对。不能单独复制 AML 或单独启用重命名。
 
-## 使用前必须完成
-1. 备份自己的、已经能启动的完整 EFI。
-2. 检查 `PlatformInfo/Generic`；自行配置属于自己的 `SystemSerialNumber`、`MLB`、`SystemUUID` 和 `ROM`。
-   仓库内这些项目为空或占位零值，禁止复制他人的标识。
-3. 使用与 OpenCore 版本匹配的 ocvalidate 检查配置；本次归档尚未执行 ocvalidate。
-4. 只部署到确认过型号与容量的外置盘 EFI 分区，不要误写 Windows EFI。
-5. 目录结构应为启动分区根目录下 `EFI/BOOT` 和 `EFI/OC`，不要嵌套成 `EFI/EFI`。
-6. 不要抹整块外置盘：测试介质的 EFI、Recovery 与拟安装分区位于同一设备。
+USBToolBox 与 UTBDefault 是临时方案。随附 UTBMap、USBPorts 仍禁用，不代表本机已完成 USB 定制。
+当前实验启动参数降低了部分安全限制，不能视为安全的日常生产配置。
 
-## 低分辨率对照
-确认主配置可以启动后，将自己配置好的唯一标识同步到可选配置，再单独替换 `EFI/OC/config.plist`。
-该版本唯一功能变化是 `UEFI/Output/Resolution: Max -> 1366x854`。
-它不提供显卡加速，也不保证 Recovery 沿用该分辨率；尚未验证性能改善。
-保留 `SSDT-EC-ThinkBook.aml`，不要同时改其他驱动、接口或 BIOS 设置。
+## 部署前
+1. 保存实际可启动的完整个人 EFI；仓库同步不等于已经备份实际启动分区。
+2. 配置自己的 `SystemSerialNumber`、`MLB`、`SystemUUID`、`ROM`；仓库对应字段为空或零值。
+3. 运行 `python tools/validate_repository.py`，再用匹配 OpenCore 版本的 ocvalidate 校验；本次没有完成 ocvalidate。
+4. 只部署到确认过型号与容量的外置启动分区，结构为根目录 `EFI/BOOT` 与 `EFI/OC`。
+5. 不抹整块外置盘，不动 Windows EFI，不自动 Reset NVRAM；测试出问题恢复个人备份。
 
-## 隐私与恢复
-本仓库不包含 OpenCore 运行日志、屏幕照片、原始 DSDT、个人配置备份或 macOS 安装镜像。
-平台唯一标识及蓝牙控制器信息已从发布配置中清除。
-本地原始测试包未修改；仓库为独立副本。
-第三方组件的许可归各自作者所有；本仓库不为其重新授权，详见 THIRD_PARTY_NOTICES.md。
+## 同步和隐私
+每个完成的修改批次都同步 GitHub：更新说明、脱敏校验、提交、推送、核对远端。
+已验证基线与未验证实验分开记录；推送失败必须明确报告，不把本地提交当成远端成功。
+不上传原始诊断、截图、DSDT、个人配置、系统镜像或凭据。第三方许可见 `THIRD_PARTY_NOTICES.md`。

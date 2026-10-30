@@ -18,3 +18,19 @@ screenshots/
 .DS_Store
 Thumbs.db
 __pycache__/
+
+# Raw local diagnostic evidence and generated private comparison reports.
+hackintosh-diagnostics-*/
+input-diagnostics-*/
+Diagnostics/
+runtime-validation-*.json
+collector-qa-*/
+*.log
+*.zip
+*.tar.gz
+*.png
+*.heic
+*.mov
+*.mp4
+.env
+.env.*

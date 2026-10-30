@@ -2,3 +2,5 @@
 *.md text eol=lf
 *.dsl text eol=lf
 EFI/OC/Kexts/** -text
+*.sh text eol=lf
+*.py text eol=lf
