@@ -17,6 +17,7 @@
 - `tools/validate_repository.py`：离线 plist、依赖引用、标识清理、AML 校验检查。
 - `docs/STATUS.md`、`docs/COMPONENTS.md`：实测状态与组件启用列表。
 - `docs/DIAGNOSTICS.md`：采集、挂载排查及隐私边界。
+- `docs/GPU-SUPPORT.md`：780M 实验驱动支持核查、来源及本机未验证边界。
 - `AGENTS.md`：每次修改必须校验、提交、推送并确认结果的项目规则。
 
 ## 实测边界
@@ -29,7 +30,7 @@
 | 外接 USB 键鼠 | 用户确认外接鼠标特别卡，与流畅的触控板形成对照；USB 键盘最新状态未确认；日志仍见 HID 服务超时 |
 | HIKSEMI 外置盘 | 能识别、手动挂载并写入诊断；仍有 UAS 请求中止及 diskutil list 超时 |
 | 低分辨率 | 1366x854 已生效，但用户未观察到卡顿改善 |
-| 780M 图形加速 | 尚无加速成功证据；RDNA3Driver、NootedRed 保持禁用 |
+| 780M 图形加速 | 本机尚无成功证据；发现面向 Tahoe 的实验性 nullarc，尚未在本机测试；原显卡驱动仍禁用，见 GPU-SUPPORT |
 | 安装、网络、音频、蓝牙、睡眠 | 未完成验证 |
 
 ## 当前补丁和驱动
