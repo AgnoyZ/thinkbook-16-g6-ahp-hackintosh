@@ -1,0 +1,4 @@
+* -text
+*.md text eol=lf
+*.dsl text eol=lf
+EFI/OC/Kexts/** -text

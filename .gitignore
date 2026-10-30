@@ -1,0 +1,20 @@
+# Never publish logs, raw firmware dumps, personal identifiers, or Apple installers.
+opencore-*.txt
+SysReport/
+Evidence/
+DSDT*
+*.private.plist
+config.original.plist
+config.before-*.plist
+*.dmg
+*.chunklist
+*.iso
+*.vhd*
+*.jpg
+*.jpeg
+screenshots/
+*.pch
+*.hex
+.DS_Store
+Thumbs.db
+__pycache__/

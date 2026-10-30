@@ -1,0 +1,4 @@
+Experimental recovery EFI; not a completed or fully supported macOS installation.
+User reports Recovery opens but is very slow.
+Platform identifiers have been removed. Configure your own before deployment.
+Deploy only to the verified external USB SSD EFI partition. See README.md.
