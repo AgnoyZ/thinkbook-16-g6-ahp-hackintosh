@@ -46,3 +46,44 @@
 - 安装指南及硬件要求：https://github.com/luuumi-dev/nullarc/blob/cbb08ddf517c009255a74ad0fbc2cd7e0d6fa339/docs/INSTALL.md
 - 项目状态和未支持功能：https://github.com/luuumi-dev/nullarc/blob/cbb08ddf517c009255a74ad0fbc2cd7e0d6fa339/README.md
 - 发布页：https://github.com/luuumi-dev/nullarc/releases/tag/v0.3.0-alpha
+
+## 参照 NootedRed 自行适配：可行性与开发路线
+
+2026-10-30 补充：可以借鉴其方法，但把 780M 加入设备匹配表不等于实现加速。
+本节是源码级可行性判断，不是已完成驱动、工期承诺或本机运行结果。
+
+### 本次源码证据
+- NootedRed 核查提交：`9ff85a6636a3f01d3d1dc02ae09d057605b76c3c`。
+- `NootedRed/NRed.cpp` 的设备分支包含 15D8、15DD、164C、1636、15E7、1638，对应 Picasso/Raven/Renoir/Green Sardine 路径；未见本机 1900 的适配分支。
+- `NootedRed/Kexts.cpp` 定位 Apple 的 AMDRadeonX5000、AMDRadeonX5000HWLibs 和 AMDRadeonX6000Framebuffer。
+- `NootedRed/X5000.cpp` 解析并路由 AMDGFX9、AMDVega10、PM4/SDMA 及显示相关符号。这不是独立实现任意 AMD GPU 的通用 Metal 驱动。
+- nullarc README 标明 780M 路径为 RDNA3、GC 11.0.1/gfx1103，使用独立 bring-up、RADV 和 Metal 翻译栈；这些与上述 GFX9 路径不能只靠更改名称或匹配 ID 互换。
+
+可借鉴的是驱动匹配、分版本补丁、硬件信息核对、分层调试与显示初始化的研究方法。
+需要另行实现或采用经过验证的 RDNA3 实现的部分包括固件加载、GPUVM、队列/调度/同步、GPU 指令与着色器后端、显示控制及 macOS 用户态接口。
+由此判断：仅 fork NootedRed 后补上 1900 是不充分的；继续扩展最终可能变成另一套完整驱动工程。
+
+### 建议选路
+1. 优先审计、复现并适配已有 nullarc 的 780M 路径，而不是从 NootedRed 零起点重新实现 RDNA3。
+2. Tahoe 机型适配和 Sonoma 系统移植是两个独立目标。当前指南要求已安装且可启动的 Tahoe；本机只有 Sonoma Recovery 的现有证据，不能宣称可以直接运行。
+3. 如坚持 Sonoma，应单独核查内核 SDK/符号、IOAccelerator/Metal 插件接口和 WindowServer 集成；删除 MinKernel 限制不是移植。
+4. 阅读/复用前核查所选提交与每个组件的许可证；本轮只写评估，不复制第三方实现或二进制。
+
+### 拟议验收关卡（均未在本机完成）
+| 阶段 | 必须取得的证据 | 不通过时的处理 |
+| --- | --- | --- |
+| 只读硬件与接口审计 | PCI/BAR、可用固件/显存布局、面板 EDID、系统版本与参考实现差异；敏感原始数据不入库 | 明确缺失项，不写寄存器、不加载实验驱动 |
+| 隔离实验与构建 | 可复现构建、独立实验 EFI、已验证回退入口、明确系统与安全设置变更清单 | 保留当前启动/触控板基线；不动内置 Windows EFI |
+| GPU 初始化与命令 | 初始化日志、最小提交/fence 完成、GPU 计算结果与 CPU 预期一致 | 停在当前关卡，不以设备枚举成功替代加速 |
+| 内屏显示 | 模式设置/scan-out 与 vblank 可验证，重复启动不黑屏 | 不默认套用参考机面板/电源参数 |
+| Metal 与桌面合成 | 最小 Metal 测试正确、真实 GPU 工作量证据、WindowServer GPU 合成稳定 | 名称、显存数字或单独出现 IOAccelerator 不算验收 |
+| 稳定性与功能边界 | 持续负载、重启、显示休眠/唤醒、内存压力；单列视频/外屏/背光限制 | 不把桌面成功宣称为全功能驱动完成 |
+
+当前最合适的下一项是只读差异审计，而不是立即安装或更换系统。
+外接鼠标卡顿继续作为独立 USB/HID 问题跟踪，不能承诺通过 GPU 适配解决。
+
+### 本节一手源码
+- https://github.com/ChefKissInc/NootedRed/blob/9ff85a6636a3f01d3d1dc02ae09d057605b76c3c/NootedRed/NRed.cpp
+- https://github.com/ChefKissInc/NootedRed/blob/9ff85a6636a3f01d3d1dc02ae09d057605b76c3c/NootedRed/Kexts.cpp
+- https://github.com/ChefKissInc/NootedRed/blob/9ff85a6636a3f01d3d1dc02ae09d057605b76c3c/NootedRed/X5000.cpp
+- nullarc 架构与安装边界见本文件前述固定提交 README、docs/INSTALL.md。
