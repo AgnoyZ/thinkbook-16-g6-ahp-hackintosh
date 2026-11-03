@@ -50,3 +50,10 @@
 - 查到 nullarc v0.3.0-alpha（2026-10-21 预发布）；作者在另一台 780M 参考机报告 Metal 和 GPU 合成桌面实验进展，硬件视频编解码尚未支持。
 - 该项目安装指南面向已安装的 Tahoe；本机 8845H 属未验证候选，不能把同一设备 ID 当成成功证明。
 - 完整支持范围、风险和来源见 GPU-SUPPORT.md；本次只更新文档，不修改 EFI、不启用驱动、不升级系统。
+
+## 2026-11-03：EFI 切换为 Tahoe 26 测试构建
+- 按用户要求，`EFI/` 已整体替换为本地 `Desktop/EFI`（2026-11-02 16:50 打包的 Tahoe 26 测试版），并清除 MLB、ROM、SystemSerialNumber、SystemUUID。
+- 新增随包驱动：`PhxBringup.kext`（启用）、`RealtekRTL8111.kext`（启用）、`AirportItlwm-Tahoe`、`IntelBluetoothFirmware-Tahoe`、`IntelBTPatcher-Tahoe`、`BlueToolFixup-Tahoe`（均禁用）。
+- 启动参数改为 `amfi_get_out_of_my_way=0x1 ... phxdebug=1`，启动菜单分辨率改为 `Max`；RDNA3Driver、NootedRed 仍禁用。
+- 保留了仓库原有的 `SSDT-EC-ThinkBook.dsl`、`SSDT-TPDF.dsl` 源码；对应 AML 未变化。移除了 `PhxBringup.kext` 内误嵌套的重复 bundle。
+- 本地包说明称该构建尚未实机启动测试；本次同步只做离线校验（`tools/validate_repository.py` 通过），不代表已能引导或达到此前 Sonoma Recovery 基线的可用状态。

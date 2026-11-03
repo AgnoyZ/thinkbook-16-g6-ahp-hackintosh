@@ -1,12 +1,13 @@
 # 组件清单
 
-二进制沿用原测试 EFI；本次仅新增本机 SSDT-TPDF，未升级第三方驱动。
+二进制来自 2026-11-02 Tahoe 26 测试构建；相较 Sonoma 基线，新增 PhxBringup、RealtekRTL8111 及 AX210 四件套（后四者禁用），未升级其余第三方驱动。下表状态与当前 `EFI/OC/config.plist` 一致。
 
 | Kernel/Add 路径 | Bundle ID | Version | 状态 |
 | --- | --- | --- | --- |
 | `Lilu.kext` | as.vit9696.Lilu | 1.7.3 | 启用 |
 | `AMFIPass.kext` | com.dhinakg.AMFIPass | 1.4.1 | 启用 |
 | `VirtualSMC.kext` | as.vit9696.VirtualSMC | 1.3.9 | 启用 |
+| `PhxBringup.kext` | org.drip.PhxBringup | 1.0.0 | 启用（MinKernel 25.0.0；nullarc 实验件） |
 | `RDNA3Driver.kext` | org.luuumi.driver.RDNA3Driver | 1.0.0 | 禁用 |
 | `DebugEnhancer.kext` | as.lvs1974.DebugEnhancer | 1.0.8 | 禁用 |
 | `NootedRed.kext` | org.ChefKiss.NootedRed | 0.8.10 | 禁用 |
@@ -39,6 +40,11 @@
 | `RtWlanU.kext` | com.realtek.driver.RtWlanU | 1830.32.b27 | 禁用 |
 | `RtWlanU1827.kext` | com.realtek.driver.RtWlanU1827 | 1827.4.b36 | 禁用 |
 | `USBPorts.kext` | com.Headsoft.USBPorts | 1.0 | 禁用 |
+| `RealtekRTL8111.kext` | com.insanelymac.RealtekRTL8111 | 3.0.4 | 启用（未实机验证） |
+| `AirportItlwm-Tahoe.kext` | com.zxystd.AirportItlwm | 2.4.0 | 禁用（MinKernel 25） |
+| `IntelBluetoothFirmware-Tahoe.kext` | com.zxystd.IntelBluetoothFirmware | 2.5.2 | 禁用（MinKernel 25） |
+| `IntelBTPatcher-Tahoe.kext` | com.zxystd.IntelBTPatcher | 2.5.2 | 禁用（MinKernel 25） |
+| `BlueToolFixup-Tahoe.kext` | as.acidanthera.BlueToolFixup | 2.7.2 | 禁用（MinKernel 25） |
 
 ## 启用的 ACPI 表
 

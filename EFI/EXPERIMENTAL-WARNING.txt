@@ -1,4 +1,6 @@
-Experimental recovery EFI; not a completed or fully supported macOS installation.
-User reports Recovery opens but is very slow.
-Platform identifiers have been removed. Configure your own before deployment.
-Deploy only to the verified external USB SSD EFI partition. See README.md.
+TEST EFI - THINKBOOK 21LG / RYZEN 7 8845H / TAHOE 26
+
+Default: local ACPI/input fixes, Realtek Ethernet and PhxBringup enabled; AX210 stack, RDNA3Driver and NootedRed disabled.
+Keep the existing verified com.apple.recovery.boot folder on the USB.
+Keep a backup of the USB EFI. This package has not been boot-tested.
+Read README.md at the repository root. This is an isolation test, not a proven fix.

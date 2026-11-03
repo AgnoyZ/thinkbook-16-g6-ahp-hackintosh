@@ -1,8 +1,8 @@
 # ThinkBook 16 G6+ AHP 黑苹果实验 EFI
 
-> 状态截至 2026-10-30：用户已确认进入 Sonoma Recovery，内置键盘正常，触控板指针移动和实体按压点击正常。
-> **USB 外设异常和磁盘服务超时仍未解决；尚未确认完成 macOS 安装。**
-> 仓库配置已移除机器唯一标识，不能原样覆盖个人启动配置。
+> 状态截至 2026-11-03：`EFI/` 已切换为 2026-11-02 的 Tahoe 26 测试构建（启用 PhxBringup 与 RealtekRTL8111，AX210 四件套与显卡驱动保持禁用）。
+> **该构建尚未在本次同步中做实机启动验证；此前用户确认的是 Sonoma Recovery 基线。**
+> USB 外设异常、磁盘服务超时和完整安装均未解决。仓库配置已移除机器唯一标识，不能原样覆盖个人启动配置。
 
 ## 设备与目标
 - 联想 ThinkBook 16 G6+ AHP（21LG），Ryzen 7 8845H / Radeon 780M。
@@ -10,7 +10,7 @@
 - 安装目标为 HIKSEMI 256GB 外置 USB SSD；不修改内置 Windows 盘的 EFI。
 
 ## 目录
-- `EFI/`：最新用户反馈成功的 EC + PS/2 内置键盘 + ELAN06FA 触控板测试版的脱敏副本。
+- `EFI/`：2026-11-02 Tahoe 26 测试构建的脱敏副本；含 PhxBringup 与 RealtekRTL8111，启动结果待实机验证。
 - `EFI/OC/ACPI/SSDT-TPDF.dsl` / `.aml`：本机触控板局部状态方法补丁，必须配合 config 中的精确重命名。
 - `variants/`：EC、低分辨率、内置键盘、修复前 I2C 轮询历史对照；见各目录和 `variants/README.md`。
 - `scripts/collect-input.sh`：64 项、10 阶段的本地 Recovery 诊断采集脚本。
@@ -30,7 +30,8 @@
 | 外接 USB 键鼠 | 用户确认外接鼠标特别卡，与流畅的触控板形成对照；USB 键盘最新状态未确认；日志仍见 HID 服务超时 |
 | HIKSEMI 外置盘 | 能识别、手动挂载并写入诊断；仍有 UAS 请求中止及 diskutil list 超时 |
 | 低分辨率 | 1366x854 已生效，但用户未观察到卡顿改善 |
-| 780M 图形加速 | 本机尚无成功证据；发现面向 Tahoe 的实验性 nullarc，尚未在本机测试；原显卡驱动仍禁用，见 GPU-SUPPORT |
+| 780M 图形加速 | 本机尚无成功证据；当前 EFI 仅启用 nullarc 的 PhxBringup 辅助驱动，RDNA3Driver、NootedRed 仍禁用，见 GPU-SUPPORT |
+| Tahoe 26 测试构建（当前 EFI） | 2026-11-02 打包；PhxBringup 与 RealtekRTL8111 启用，AX210 四件套、显卡驱动禁用；本次未做启动验证 |
 | 安装、网络、音频、蓝牙、睡眠 | 未完成验证 |
 
 ## 当前补丁和驱动
@@ -44,6 +45,9 @@ Darwin 下仅绕过 TPDF 的 Windows TPOS 条件，仍要求原有 TPID=6；其�
 
 USBToolBox 与 UTBDefault 是临时方案。随附 UTBMap、USBPorts 仍禁用，不代表本机已完成 USB 定制。
 当前实验启动参数降低了部分安全限制，不能视为安全的日常生产配置。
+
+2026-11-02 构建新增：`PhxBringup.kext`（nullarc 0.3.0-alpha 辅助驱动，MinKernel 25.0.0）与 `RealtekRTL8111.kext` 启用；`AirportItlwm-Tahoe`、`IntelBluetoothFirmware-Tahoe`、`IntelBTPatcher-Tahoe`、`BlueToolFixup-Tahoe` 随包提供但禁用；`RDNA3Driver`、`NootedRed` 仍禁用。
+启动参数改为 `amfi_get_out_of_my_way=0x1` 并加入 `phxdebug=1`，启动菜单分辨率改为 `Max`。只启用 PhxBringup 不等于 nullarc 图形驱动已完成安装，详见 GPU-SUPPORT。
 
 ## 部署前
 1. 保存实际可启动的完整个人 EFI；仓库同步不等于已经备份实际启动分区。
