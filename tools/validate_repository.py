@@ -18,6 +18,72 @@ AX210_HASHES = {
     'Contents/MacOS/AirportItlwm': '34e757cd087673e341f070a7af801db947d8607269b2862f5933bbf81836b06c',
 }
 
+BLUETOOTH_REPLACEMENTS = {
+    'IntelBluetoothFirmware-Tahoe.kext': (
+        'IntelBluetoothFirmware.kext',
+        'IntelBluetoothFirmware official v2.4.0; Tahoe experiment; untested locally',
+    ),
+    'IntelBTPatcher-Tahoe.kext': (
+        'IntelBTPatcher.kext',
+        'IntelBTPatcher official v2.4.0; Tahoe experiment; untested locally',
+    ),
+}
+BLUETOOTH_HASHES = {
+    'IntelBluetoothFirmware.kext/Contents/Info.plist': '11ab8f27d377b4d5d1546fa3dbb4b01b6847576fd0156f98a758b85242d5c928',
+    'IntelBluetoothFirmware.kext/Contents/MacOS/IntelBluetoothFirmware': 'e2b5ae657b93c5d746acaa40652f6af96a305a892111f1dd0c8ea6a717a6c109',
+    'IntelBTPatcher.kext/Contents/Info.plist': 'c452e60a4655b8189719d7cd96b0e49499cb9144e568c4990041dfd23acbe4d5',
+    'IntelBTPatcher.kext/Contents/MacOS/IntelBTPatcher': 'a0f75047d3f33dcd6143bb3200a5a4ef99f163bb3435dd04757bd68547259322',
+    'BlueToolFixup-Tahoe.kext/Contents/Info.plist': 'a0fcdb909add9c5201f1b188f0a8a70ded80a29f29b9b8a74960cc2aff8ed85a',
+    'BlueToolFixup-Tahoe.kext/Contents/MacOS/BlueToolFixup': 'f3244382a43866138ff449b14f1e54fb069ad3e4b14cbc753858650efdbbce52',
+}
+
+
+def validate_bluetooth_profile(main, profile, oc):
+    expected = deepcopy(main)
+    for entry in expected['Kernel']['Add']:
+        name = entry['BundlePath']
+        if name in BLUETOOTH_REPLACEMENTS:
+            assert not entry['Enabled'], 'keep the Tahoe fork disabled in the main baseline'
+            entry['BundlePath'], entry['Comment'] = BLUETOOTH_REPLACEMENTS[name]
+            entry['Enabled'] = True
+        elif name == 'BlueToolFixup-Tahoe.kext':
+            assert not entry['Enabled'], 'keep baseline Bluetooth disabled'
+            entry['Enabled'] = True
+    assert profile == expected, 'official Bluetooth experiment must change only the three Bluetooth entries'
+    names = [e['BundlePath'] for e in profile['Kernel']['Add'] if e['Enabled']]
+    bluetooth = ['IntelBluetoothFirmware.kext', 'IntelBTPatcher.kext', 'BlueToolFixup-Tahoe.kext']
+    order = [names.index(name) for name in ['Lilu.kext'] + bluetooth]
+    assert order == sorted(order), 'Bluetooth load order: Lilu, firmware, patcher, BlueToolFixup'
+    for entry in profile['Kernel']['Add']:
+        if entry['BundlePath'] in bluetooth:
+            assert entry['Enabled'] and entry['Arch'] == 'x86_64'
+            assert (entry['MinKernel'], entry['MaxKernel']) == ('25.0.0', '25.99.99'), 'Bluetooth experiment must stay on Darwin 25'
+    lilu = plistlib.loads((oc / 'Kexts/Lilu.kext/Contents/Info.plist').read_bytes())
+    assert tuple(int(part) for part in lilu['CFBundleVersion'].split('.')) >= (1, 6, 2), 'IntelBTPatcher requires Lilu 1.6.2+'
+    nvram = profile['NVRAM']['Add']['7C436110-AB2A-4BBB-A880-FE41995C9F82']
+    assert nvram['bluetoothExternalDongleFailed'] == b'\0'
+    assert nvram['bluetoothInternalControllerInfo'] == b'\0' * 14, 'Bluetooth controller NVRAM must be 14 zero bytes'
+
+
+def validate_bluetooth_bundles(oc):
+    for relative, digest in BLUETOOTH_HASHES.items():
+        assert hashlib.sha256((oc / 'Kexts' / relative).read_bytes()).hexdigest() == digest, ('official Bluetooth hash mismatch', relative)
+    for name, bundle_id, version in [
+        ('IntelBluetoothFirmware.kext', 'com.zxystd.IntelBluetoothFirmware', '2.4.0'),
+        ('IntelBTPatcher.kext', 'com.zxystd.IntelBTPatcher', '2.4.0'),
+        ('BlueToolFixup-Tahoe.kext', 'as.acidanthera.BlueToolFixup', '2.7.2'),
+    ]:
+        bundle = oc / 'Kexts' / name
+        info = plistlib.loads((bundle / 'Contents/Info.plist').read_bytes())
+        assert (info['CFBundleIdentifier'], info['CFBundleVersion']) == (bundle_id, version)
+        if name == 'IntelBluetoothFirmware.kext':
+            assert any(p.get('idVendor') == 0x8087 and p.get('idProduct') == 0x0032
+                       for p in info['IOKitPersonalities'].values()), 'AX210 USB match missing'
+        else:
+            assert 'as.vit9696.Lilu' in info['OSBundleLibraries']
+        with (bundle / 'Contents/MacOS' / info['CFBundleExecutable']).open('rb') as stream:
+            assert struct.unpack('<II', stream.read(8)) == (0xFEEDFACF, 0x01000007), ('expected x86_64 Mach-O', name)
+
 
 def kernel_range(entry):
     def version(value, default):
@@ -127,6 +193,9 @@ def validate(root):
     ax210 = plistlib.loads((root / 'variants/ax210-tahoe/config.plist').read_bytes())
     validate_ax210_profile(main, ax210)
     validate_ax210_bundle(oc)
+    bluetooth = plistlib.loads((root / 'variants/ax210-bluetooth-official/config.plist').read_bytes())
+    validate_bluetooth_profile(main, bluetooth, oc)
+    validate_bluetooth_bundles(oc)
     active_names = [e['BundlePath'] for e in main['Kernel']['Add'] if e['Enabled']]
     assert 'VoodooPS2Controller.kext/Contents/PlugIns/VoodooPS2Keyboard.kext' in active_names
     assert 'VoodooI2CHID.kext' in active_names
@@ -155,7 +224,7 @@ def validate(root):
         assert not name.startswith(('opencore-', 'dsdt', 'config.before-')), str(path)
         assert path.suffix.lower() not in {'.dmg', '.chunklist', '.iso', '.jpg', '.jpeg'}, str(path)
         assert not any(part.startswith(('hackintosh-diagnostics-', 'input-diagnostics-')) for part in path.relative_to(root).parts), str(path)
-    return {'plists_parsed': len(plists), 'configs_validated': len(configs), 'identity_fields_cleared': True, 'active_references_valid': True, 'aml_checksums_valid': True, 'kext_conflicts_checked': True, 'ax210_release_hashes_valid': True, 'ax210_profile_wifi_only': True}
+    return {'plists_parsed': len(plists), 'configs_validated': len(configs), 'identity_fields_cleared': True, 'active_references_valid': True, 'aml_checksums_valid': True, 'kext_conflicts_checked': True, 'ax210_release_hashes_valid': True, 'ax210_profile_wifi_only': True, 'official_bluetooth_hashes_valid': True, 'bluetooth_profile_isolated': True, 'bluetooth_lilu_order_and_nvram_valid': True}
 
 
 if __name__ == '__main__':

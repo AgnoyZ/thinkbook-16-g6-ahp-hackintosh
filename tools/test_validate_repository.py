@@ -8,6 +8,7 @@ import unittest
 from validate_repository import (
     AX210_BUNDLE, kernel_range, validate_ax210_bundle,
     validate_ax210_profile, validate_kext_conflicts,
+    validate_bluetooth_bundles, validate_bluetooth_profile,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,6 +79,57 @@ class AX210ValidationTests(unittest.TestCase):
             (bundle / 'Contents/MacOS/AirportItlwm').write_bytes(b'corrupted')
             with self.assertRaisesRegex(AssertionError, 'release hash mismatch'):
                 validate_ax210_bundle(oc)
+
+
+class OfficialBluetoothValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.oc = ROOT / 'EFI/OC'
+        self.main = plistlib.loads((self.oc / 'config.plist').read_bytes())
+        self.profile = plistlib.loads((ROOT / 'variants/ax210-bluetooth-official/config.plist').read_bytes())
+
+    def test_official_profile_and_pinned_bundles(self):
+        validate_bluetooth_profile(self.main, self.profile, self.oc)
+        validate_bluetooth_bundles(self.oc)
+        validate_kext_conflicts(self.oc, self.profile['Kernel']['Add'])
+
+    def test_rejects_simultaneous_wifi_enable(self):
+        next(e for e in self.profile['Kernel']['Add'] if e['BundlePath'] == AX210_BUNDLE)['Enabled'] = True
+        with self.assertRaisesRegex(AssertionError, 'only the three Bluetooth entries'):
+            validate_bluetooth_profile(self.main, self.profile, self.oc)
+
+    def test_rejects_security_change(self):
+        self.profile['Misc']['Security']['SecureBootModel'] = 'Default'
+        with self.assertRaisesRegex(AssertionError, 'only the three Bluetooth entries'):
+            validate_bluetooth_profile(self.main, self.profile, self.oc)
+
+    def test_rejects_wrong_kernel_range(self):
+        next(e for e in self.profile['Kernel']['Add'] if e['BundlePath'] == 'IntelBTPatcher.kext')['MinKernel'] = '23.0.0'
+        with self.assertRaises(AssertionError):
+            validate_bluetooth_profile(self.main, self.profile, self.oc)
+
+    def test_rejects_fork_and_official_firmware_loaded_together(self):
+        fork = deepcopy(next(e for e in self.main['Kernel']['Add'] if e['BundlePath'] == 'IntelBluetoothFirmware-Tahoe.kext'))
+        fork['Enabled'] = True
+        with self.assertRaisesRegex(AssertionError, 'overlapping bundle ID'):
+            validate_kext_conflicts(self.oc, self.profile['Kernel']['Add'] + [fork])
+
+    def test_rejects_two_bluetool_versions(self):
+        next(e for e in self.profile['Kernel']['Add'] if e['BundlePath'] == 'BlueToolFixup.kext')['Enabled'] = True
+        with self.assertRaisesRegex(AssertionError, 'overlapping bundle ID'):
+            validate_kext_conflicts(self.oc, self.profile['Kernel']['Add'])
+
+    def test_rejects_loading_before_lilu(self):
+        entries = self.profile['Kernel']['Add']
+        index = next(i for i, e in enumerate(entries) if e['BundlePath'] == 'IntelBTPatcher.kext')
+        entries.insert(0, entries.pop(index))
+        with self.assertRaises(AssertionError):
+            validate_bluetooth_profile(self.main, self.profile, self.oc)
+
+    def test_rejects_invalid_controller_nvram_length(self):
+        for config in [self.main, self.profile]:
+            config['NVRAM']['Add']['7C436110-AB2A-4BBB-A880-FE41995C9F82']['bluetoothInternalControllerInfo'] = b'\0' * 13
+        with self.assertRaisesRegex(AssertionError, '14 zero bytes'):
+            validate_bluetooth_profile(self.main, self.profile, self.oc)
 
 
 if __name__ == '__main__':
