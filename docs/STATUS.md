@@ -57,3 +57,17 @@
 - 启动参数改为 `amfi_get_out_of_my_way=0x1 ... phxdebug=1`，启动菜单分辨率改为 `Max`；RDNA3Driver、NootedRed 仍禁用。
 - 保留了仓库原有的 `SSDT-EC-ThinkBook.dsl`、`SSDT-TPDF.dsl` 源码；对应 AML 未变化。移除了 `PhxBringup.kext` 内误嵌套的重复 bundle。
 - 本地包说明称该构建尚未实机启动测试；本次同步只做离线校验（`tools/validate_repository.py` 通过），不代表已能引导或达到此前 Sonoma Recovery 基线的可用状态。
+
+## 2026-11-04：AX210 / Tahoe Wi-Fi 实验配置（MIRA-31）
+- 实时核对用户指定的 laobamac/itlwm 发布页，选择 `v2.4.0-alpha` / `7204c69` 的 Tahoe RELEASE 资产；下载包 SHA-256 与 GitHub digest 一致。
+- 仓库已有的 `AirportItlwm-Tahoe.kext` 两个文件均与该资产逐字节一致，不重复添加、不替换二进制。
+- 新增 `variants/ax210-tahoe/config.plist`，相对主配置仅将此 Wi-Fi 条目的 `Enabled` 改为 `true`，限定 Darwin `25.0.0–25.99.99`；主配置、历史配置、蓝牙、HE、安全设置均不变。
+- 离线检查覆盖全部配置、固定文件哈希、AX210 PCI 匹配、Mach-O 架构、内核范围、同 Bundle ID 冲突及独立 itlwm 冲突；这不等于在本机成功加载、联网或通过睡眠唤醒测试。
+- 8 项回归测试通过，错误内核范围、配置漂移、双驱动冲突和二进制损坏可被拒绝。与官方 1.0.8 DEBUG 包逐字节比对确认 OpenCore 版本，使用同包 ocvalidate 校验主配置与 AX210 实验配置，均无错误。来源、依赖、安装、验收和回退见 [AX210-WIFI.md](AX210-WIFI.md)。
+
+## 2026-11-04：按用户要求准备官方蓝牙实验配置（MIRA-31）
+- 用户指定 OpenIntelWireless/IntelBluetoothFirmware 与 acidanthera/BrcmPatchRAM 官方来源并要求修改推送；下载并核验官方 Intel 2.4.0、BrcmPatchRAM 2.7.2 RELEASE 包，包内三个组件的全部六个文件均与仓库已有副本一致，无需更换二进制。
+- 新增 `variants/ax210-bluetooth-official/config.plist`，基于主配置，仅切换到 `IntelBluetoothFirmware.kext` 2.4.0、`IntelBTPatcher.kext` 2.4.0 并启用，再启用 `BlueToolFixup-Tahoe.kext` 2.7.2；限定 Darwin 25.x，沿用 Lilu 1.7.3 和现有两项蓝牙 NVRAM 数据。
+- 主配置、历史配置、原 Wi-Fi 实验配置、所有驱动文件、启动参数及安全设置不变。该新配置中 Wi-Fi 仍禁用，不混用 Intel 2.5.2 分支或 BlueToolFixup 2.7.3，不启用 IntelBluetoothInjector。
+- 离线校验通过：53 个 plist / 7 份配置，16 项回归测试，主配置及两个 AX210 实验配置均通过匹配的 OpenCore 1.0.8 ocvalidate。新增检查覆盖官方文件哈希、AX210 USB 匹配、Lilu 版本/顺序、NVRAM 长度、双版本冲突与实验隔离。
+- 未写入实际启动分区，未做本机蓝牙配对、重连、音频或睡眠唤醒测试；USB 端口仍需实机核查，不宣称官方 Intel 2.4.0 已在 Tahoe 上通过验收。完整来源、哈希和安装回退见 [AX210-BLUETOOTH.md](AX210-BLUETOOTH.md)。
