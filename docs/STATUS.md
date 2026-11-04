@@ -57,3 +57,10 @@
 - 启动参数改为 `amfi_get_out_of_my_way=0x1 ... phxdebug=1`，启动菜单分辨率改为 `Max`；RDNA3Driver、NootedRed 仍禁用。
 - 保留了仓库原有的 `SSDT-EC-ThinkBook.dsl`、`SSDT-TPDF.dsl` 源码；对应 AML 未变化。移除了 `PhxBringup.kext` 内误嵌套的重复 bundle。
 - 本地包说明称该构建尚未实机启动测试；本次同步只做离线校验（`tools/validate_repository.py` 通过），不代表已能引导或达到此前 Sonoma Recovery 基线的可用状态。
+
+## 2026-11-04：AX210 / Tahoe Wi-Fi 实验配置（MIRA-31）
+- 实时核对用户指定的 laobamac/itlwm 发布页，选择 `v2.4.0-alpha` / `7204c69` 的 Tahoe RELEASE 资产；下载包 SHA-256 与 GitHub digest 一致。
+- 仓库已有的 `AirportItlwm-Tahoe.kext` 两个文件均与该资产逐字节一致，不重复添加、不替换二进制。
+- 新增 `variants/ax210-tahoe/config.plist`，相对主配置仅将此 Wi-Fi 条目的 `Enabled` 改为 `true`，限定 Darwin `25.0.0–25.99.99`；主配置、历史配置、蓝牙、HE、安全设置均不变。
+- 离线检查覆盖全部配置、固定文件哈希、AX210 PCI 匹配、Mach-O 架构、内核范围、同 Bundle ID 冲突及独立 itlwm 冲突；这不等于在本机成功加载、联网或通过睡眠唤醒测试。
+- 8 项回归测试通过，错误内核范围、配置漂移、双驱动冲突和二进制损坏可被拒绝。与官方 1.0.8 DEBUG 包逐字节比对确认 OpenCore 版本，使用同包 ocvalidate 校验主配置与 AX210 实验配置，均无错误。来源、依赖、安装、验收和回退见 [AX210-WIFI.md](AX210-WIFI.md)。

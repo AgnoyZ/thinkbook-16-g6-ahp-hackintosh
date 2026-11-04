@@ -18,6 +18,7 @@
 - `docs/STATUS.md`、`docs/COMPONENTS.md`：实测状态与组件启用列表。
 - `docs/DIAGNOSTICS.md`：采集、挂载排查及隐私边界。
 - `docs/GPU-SUPPORT.md`：780M 实验驱动支持核查、来源及本机未验证边界。
+- `variants/ax210-tahoe/`、`docs/AX210-WIFI.md`：AX210 / Tahoe 无线实验配置，已核实 laobamac alpha 7204c69 发布包，仅在实验配置中启用 Wi-Fi；主配置和蓝牙保持不变。
 - `AGENTS.md`：每次修改必须校验、提交、推送并确认结果的项目规则。
 
 ## 实测边界
@@ -50,9 +51,12 @@ USBToolBox 与 UTBDefault 是临时方案。随附 UTBMap、USBPorts 仍禁用�
 启动参数改为 `amfi_get_out_of_my_way=0x1` 并加入 `phxdebug=1`，启动菜单分辨率改为 `Max`。只启用 PhxBringup 不等于 nullarc 图形驱动已完成安装，详见 GPU-SUPPORT。
 
 ## 部署前
+
+AX210 首次测试使用独立的 [`variants/ax210-tahoe/`](variants/ax210-tahoe/)，仅适用于 Tahoe 26.x / Darwin 25.x。现有 `AirportItlwm-Tahoe.kext` 已与指定 RELEASE 资产逐文件核对，无需再次下载或替换；不需要 HeliPort，不包含蓝牙启用。尚未实机验证，安装、限制和回退见 [`docs/AX210-WIFI.md`](docs/AX210-WIFI.md)。
+
 1. 保存实际可启动的完整个人 EFI；仓库同步不等于已经备份实际启动分区。
 2. 配置自己的 `SystemSerialNumber`、`MLB`、`SystemUUID`、`ROM`；仓库对应字段为空或零值。
-3. 运行 `python tools/validate_repository.py`，再用匹配 OpenCore 版本的 ocvalidate 校验；本次没有完成 ocvalidate。
+3. 运行 `python tools/validate_repository.py`，再用匹配 OpenCore 版本的 ocvalidate 校验；2026-11-04 已比对确认当前二进制为官方 OpenCore 1.0.8 DEBUG，并用同包 ocvalidate 校验主配置及 AX210 实验配置，均无错误。这不代替个人部署副本的校验或实机测试。
 4. 只部署到确认过型号与容量的外置启动分区，结构为根目录 `EFI/BOOT` 与 `EFI/OC`。
 5. 不抹整块外置盘，不动 Windows EFI，不自动 Reset NVRAM；测试出问题恢复个人备份。
 

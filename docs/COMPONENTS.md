@@ -46,6 +46,8 @@
 | `IntelBTPatcher-Tahoe.kext` | com.zxystd.IntelBTPatcher | 2.5.2 | 禁用（MinKernel 25） |
 | `BlueToolFixup-Tahoe.kext` | as.acidanthera.BlueToolFixup | 2.7.2 | 禁用（MinKernel 25） |
 
+2026-11-04 核验：`AirportItlwm-Tahoe.kext` 的 Info.plist 与可执行文件均与 laobamac `v2.4.0-alpha` / `7204c69` 的 Tahoe RELEASE 资产一致，未替换二进制。仅在新增 `variants/ax210-tahoe/config.plist` 中启用，限制 `25.0.0–25.99.99`；上表仍描述主配置。蓝牙维持禁用，来源、依赖和验证边界见 [AX210-WIFI.md](AX210-WIFI.md)。
+
 ## 启用的 ACPI 表
 
 - `SSDT-PLUG-ALT.aml`：SSDT-PLUG-ALT.aml generated from ThinkBook ACPI
