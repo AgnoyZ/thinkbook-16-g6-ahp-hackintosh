@@ -1,4 +1,55 @@
-# Radeon 780M 支持核查（2026-10-30）
+# Radeon 780M 支持核查
+
+## 2026-12-02：本机 macOS 26.7.2 实机 Radeon 780M NullArc 加速现状
+
+本机 Lenovo ThinkBook 16 G6+ AHP（`21LG`，Ryzen 7 8845H，Radeon 780M `1002:1900` rev `0x00cc`）已安装并运行 macOS Tahoe 26.7.2（Build `25G332`，Darwin 25.6.0）。当前 EFI 使用 nullarc 的 `PhxBringup.kext` 1.0.0（build 34 `E3`，UUID `4A5DC6E3`）与 `PhxCPPC.kext` 1.0.2（nullarc #21 AMD CPPC/EPP sysctls，UUID `C21B84A9`），并在 macOS 侧安装 NullArc 用户态组件后取得以下实机状态。
+
+### 实机验证结果
+
+- 显卡识别为 `AMD Radeon 780M`，Metal 3 可用。
+- 显存 4 GB，High-UMA：`phx_uma_vram=2`、`phx-fb-size=4294967296`、`phx-uma-full-bytes=3959422976`、`phx-uma-alias-matched=Yes 4096/4096`、`debug.phx_mem_cap_mb=6144`。
+- 内屏 CSO1615 `2560x1600 @ 120.00 Hz`，HiDPI `1280x800`。
+- 零拷贝 framebuffer：`debug.phxfb_zerocopy=1`。
+- 电源管理活跃：`debug.phx_pm_mode=1`、`cg=1`、`gfxclk=800`、`phx_hang_kills=0`。
+- 以上是 2026-12-02 本机运行状态，不是对所有 780M 机型或所有 Tahoe 版本的兼容性承诺。
+
+### EFI 内的 GPU/显示组件
+
+| 组件 | 版本/说明 |
+| --- | --- |
+| `PhxBringup.kext` | 1.0.0，build 34 `E3`，UUID `4A5DC6E3` |
+| `PhxCPPC.kext` | 1.0.2，nullarc #21 AMD CPPC/EPP sysctls，UUID `C21B84A9` |
+| `ThinkBookPanelEDID.kext` | 1.0.0，CSO1615 EDID |
+| `BrightnessKeys.kext` | 1.0.4 |
+| `SSDT-PNLF.aml` | 背光设备 |
+| `SSDT-BFCOPY.aml` + build34 ACPI patch | 局部日志缓冲区复制 |
+| `DeviceProperties` | `phx-edid`、`phx-legacy-boot` |
+| `boot-args` | `phxdebug=1 phx780m=1 phx_uma_vram=2` |
+
+### macOS 系统/用户态组件（不在 EFI 内）
+
+以下组件必须按 nullarc 指南在 macOS 中另行安装，仓库不包含它们：
+
+- `PhxAccel.kext`（通过 AuxKC 加载）。
+- `/Library/GPUBundles/NVMTLDriver.bundle`。
+- Mesa RADV Vulkan 库。
+- GPU 固件 / `mesboot`。
+- 可选的电源持久化 LaunchDaemon：`/Library/LaunchDaemons/local.nullarc.phx-power-tune.plist`。
+
+“EFI 已同步”只表示上表中的内核扩展、ACPI、DeviceProperties 和 boot-args 已进入仓库；不表示 `PhxAccel`、Metal 插件或 GPU 固件已随仓库分发。
+
+### 仍未验证/限制
+
+- 完整系统 S3/S0ix 睡眠与休眠。
+- 外接 HDMI/USB-C 显示输出。
+- 硬件视频解码/编码（VCN）。
+- FairPlay / Apple DRM 播放。
+- 复杂 Metal 计算边界；上游 nullarc 仍在活跃开发。
+- 以上结论不适用于其他 780M 机型、其他 BIOS 或其他 macOS 版本。
+
+## 2026-10-30：历史核查记录
+
+> 以下“结论”“本机证据”“官方项目核查”“本机下一步边界”“参照 NootedRed 自行适配”等章节是 2026-10-30 的历史记录，保留用于对照当时的 Sonoma Recovery 状态、nullarc v0.3.0-alpha 资料和开发路线判断；其中“本机尚无加速”等描述已被 2026-12-02 的实机结果取代，不应再作为当前状态引用。
 
 ## 结论
 不能再笼统地把 780M 描述为没有任何加速尝试：已有公开的实验性 nullarc 项目。

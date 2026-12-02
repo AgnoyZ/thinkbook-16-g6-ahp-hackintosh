@@ -9,3 +9,13 @@ EFI 内的 OpenCore、kext、固件、图标和其他资源来自用户提供的
 2026-11-04 核实已有 `AirportItlwm-Tahoe.kext` 来自 `laobamac/itlwm` 的 `v2.4.0-alpha` / `7204c69d1bfa7f5cc0f7864e08fb03e55d0ec29e` Tahoe RELEASE 资产，未修改或替换二进制。上游根目录 LICENSE 为 GPL-2.0；OpenIntelWireless、OpenBSD、Intel 固件等原有权利与声明不受本仓库说明影响。源码、发布地址及完整哈希见 [docs/AX210-WIFI.md](docs/AX210-WIFI.md)；不能将此核查解释为所有 EFI 组件采用同一许可。
 
 同日按用户要求准备 OpenIntelWireless 官方 IntelBluetoothFirmware/IntelBTPatcher 2.4.0 与 acidanthera 官方 BlueToolFixup 2.7.2 的独立实验配置，复用已有文件、不修改二进制。对应发布资产、源码提交、许可入口及文件哈希见 [docs/AX210-BLUETOOTH.md](docs/AX210-BLUETOOTH.md)。Intel 固件及上游组件的独立许可与署名仍须保留。
+
+2026-12-02 同步的本机现网 EFI 新增以下第三方组件；仓库未修改其二进制：
+
+- `PhxBringup.kext` 1.0.0 与 `PhxCPPC.kext` 1.0.2：来自 nullarc 项目的 780M bring-up 与 AMD CPPC/EPP 组件。nullarc 上游 `LICENSE` 将项目自写代码标为 MIT 或可选 GPL-2.0-only，同时包含其他许可的第三方部分；具体版本、来源与许可以上游发布包为准。
+- `ThinkBookPanelEDID.kext` 1.0.0 与 `ItlXhciKick.kext` 0.1.0：本机/仓库自建或按本机硬件整理的组件，Bundle ID 分别为 `org.local.ThinkBookPanelEDID` 和 `com.itlmt7925.xhcikick`；未声明独立上游许可，再分发前必须自行核实。
+- `SimpleHDA.kext` 1.0.1：来自 laobamac 的 SimpleHDA 组件（`cn.laobamac.SimpleHDA`）；其上游许可与署名以其发布页或包内声明为准。
+- `IntelBluetoothFirmware-Tahoe.kext` 2.5.3、`IntelBTPatcher-Tahoe.kext` 2.5.3：IntelBluetoothFirmware 的 Tahoe 分支（`com.zxystd.*`）；`BlueToolFixup-Tahoe.kext` 2.7.2 来自 acidanthera BrcmPatchRAM。Intel 固件及上游组件的独立许可与署名仍须保留。
+- `OpenCanopy.efi` 与 `EFI/OC/Resources/` 下的图标、标签和字体：来自 Acidanthera OpenCorePkg 1.0.8 DEBUG 发布的 OpenCanopy 资源；OpenCorePkg 的上游许可与包内声明适用。仓库未附带完整许可文本。
+
+以上说明只记录可核对的事实，不构成对所有 EFI 组件统一许可的声明，也不构成再分发授权。公开、再分发或用于其他项目前，必须逐项核对上游来源与许可。

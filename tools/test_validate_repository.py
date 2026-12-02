@@ -1,4 +1,4 @@
-"""Regression checks for the AX210 experiment's isolation and load conflicts."""
+"""Regression checks for the live baseline, AX210 profiles and repository hygiene."""
 from copy import deepcopy
 from pathlib import Path
 import plistlib
@@ -6,12 +6,88 @@ import tempfile
 import unittest
 
 from validate_repository import (
-    AX210_BUNDLE, kernel_range, validate_ax210_bundle,
-    validate_ax210_profile, validate_kext_conflicts,
-    validate_bluetooth_bundles, validate_bluetooth_profile,
+    AX210_BUNDLE, check_identifiers, check_repository_hygiene, kernel_range,
+    validate, validate_ax210_bundle, validate_ax210_profile,
+    validate_bluetooth_bundles, validate_bluetooth_profile, validate_kext_conflicts,
+    validate_main_baseline,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def write_kext(oc, name, bundle_id):
+    info = Path(oc) / 'Kexts' / name / 'Contents/Info.plist'
+    info.parent.mkdir(parents=True, exist_ok=True)
+    info.write_bytes(plistlib.dumps({'CFBundleIdentifier': bundle_id}))
+
+
+class RepositoryBaselineTests(unittest.TestCase):
+    def setUp(self):
+        self.oc = ROOT / 'EFI/OC'
+        self.main = plistlib.loads((self.oc / 'config.plist').read_bytes())
+
+    def test_main_baseline(self):
+        validate_main_baseline(self.main, self.oc)
+
+    def test_repository_validation_summary(self):
+        summary = validate(ROOT)
+        self.assertTrue(summary['main_live_tahoe_baseline_valid'])
+        self.assertTrue(summary['main_wifi_and_bluetooth_enabled'])
+        self.assertTrue(summary['repository_hygiene_clean'])
+
+    def test_rejects_identity_leak_in_main(self):
+        config = deepcopy(self.main)
+        config['PlatformInfo']['Generic']['SystemSerialNumber'] = 'LEAK'
+        with self.assertRaises(AssertionError):
+            check_identifiers(config)
+
+    def test_rejects_identity_leak_in_variant(self):
+        config = plistlib.loads((ROOT / 'variants/ax210-tahoe/config.plist').read_bytes())
+        config['PlatformInfo']['Generic']['MLB'] = 'LEAK'
+        with self.assertRaises(AssertionError):
+            check_identifiers(config)
+
+    def test_main_baseline_rejects_disabled_wifi(self):
+        config = deepcopy(self.main)
+        next(e for e in config['Kernel']['Add'] if e['BundlePath'] == AX210_BUNDLE)['Enabled'] = False
+        with self.assertRaises(AssertionError):
+            validate_main_baseline(config, self.oc)
+
+    def test_main_baseline_rejects_missing_acpi_patch(self):
+        config = deepcopy(self.main)
+        config['ACPI']['Patch'] = [p for p in config['ACPI']['Patch'] if not p['Enabled']][:2]
+        with self.assertRaises(AssertionError):
+            validate_main_baseline(config, self.oc)
+
+
+class RepositoryHygieneTests(unittest.TestCase):
+    def test_accepts_clean_tree(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'EFI/OC/ACPI').mkdir(parents=True)
+            (root / 'EFI/OC/ACPI/SSDT-PNLF.aml').write_bytes(b'clean')
+            check_repository_hygiene(root)
+
+    def test_rejects_clutter_and_rollback_artifacts(self):
+        cases = [
+            ('EFI/OC/.config-before-test.plist', b'x'),
+            ('EFI/OC/Nullarc34Install3Rollback/notes.txt', b'x'),
+            ('EFI/OC/PhxBringup-UMA-backup-20261202/Info.plist', b'x'),
+            ('EFI/OC/Kexts/.PhxBringup-before-test/Contents/Info.plist', b'x'),
+            ('EFI/OC/Kexts/PhxBringup.before-desktop39.bak/Contents/Info.plist', b'x'),
+            ('EFI/OC/ACPI/SSDT-CPUR.hex', b'x'),
+            ('EFI/OC/ACPI/.DS_Store', b'x'),
+            ('EFI/OC/ACPI/._SSDT-PNLF.aml', b'x'),
+            ('EFI/OC/opencore-2026-12-02.txt', b'x'),
+        ]
+        for relative, content in cases:
+            with self.subTest(relative=relative):
+                with tempfile.TemporaryDirectory() as directory:
+                    path = Path(directory) / relative
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(content)
+                    with self.assertRaises(AssertionError):
+                        check_repository_hygiene(Path(directory))
 
 
 class AX210ValidationTests(unittest.TestCase):
@@ -31,15 +107,14 @@ class AX210ValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, 'Tahoe ABI'):
             validate_ax210_profile(self.main, self.profile)
 
-    def test_rejects_security_drift(self):
-        self.profile['Misc']['Security']['SecureBootModel'] = 'Default'
-        with self.assertRaisesRegex(AssertionError, 'only Wi-Fi Enabled'):
+    def test_rejects_wifi_disabled(self):
+        self.wifi()['Enabled'] = False
+        with self.assertRaises(AssertionError):
             validate_ax210_profile(self.main, self.profile)
 
     def test_rejects_bluetooth_enabled(self):
-        entry = next(e for e in self.profile['Kernel']['Add'] if e['BundlePath'] == 'IntelBluetoothFirmware-Tahoe.kext')
-        entry['Enabled'] = True
-        with self.assertRaisesRegex(AssertionError, 'only Wi-Fi Enabled'):
+        next(e for e in self.profile['Kernel']['Add'] if e['BundlePath'] == 'IntelBluetoothFirmware-Tahoe.kext')['Enabled'] = True
+        with self.assertRaisesRegex(AssertionError, 'must be disabled'):
             validate_ax210_profile(self.main, self.profile)
 
     def test_rejects_reversed_range(self):
@@ -61,9 +136,7 @@ class AX210ValidationTests(unittest.TestCase):
             oc = Path(directory)
             entries = []
             for name, bundle_id in [('airport.kext', 'com.zxystd.AirportItlwm'), ('renamed.kext', 'com.zxystd.itlwm')]:
-                info = oc / 'Kexts' / name / 'Contents/Info.plist'
-                info.parent.mkdir(parents=True)
-                info.write_bytes(plistlib.dumps({'CFBundleIdentifier': bundle_id}))
+                write_kext(oc, name, bundle_id)
                 entry = deepcopy(self.wifi())
                 entry['BundlePath'] = name
                 entries.append(entry)
@@ -94,12 +167,7 @@ class OfficialBluetoothValidationTests(unittest.TestCase):
 
     def test_rejects_simultaneous_wifi_enable(self):
         next(e for e in self.profile['Kernel']['Add'] if e['BundlePath'] == AX210_BUNDLE)['Enabled'] = True
-        with self.assertRaisesRegex(AssertionError, 'only the three Bluetooth entries'):
-            validate_bluetooth_profile(self.main, self.profile, self.oc)
-
-    def test_rejects_security_change(self):
-        self.profile['Misc']['Security']['SecureBootModel'] = 'Default'
-        with self.assertRaisesRegex(AssertionError, 'only the three Bluetooth entries'):
+        with self.assertRaisesRegex(AssertionError, 'must be disabled'):
             validate_bluetooth_profile(self.main, self.profile, self.oc)
 
     def test_rejects_wrong_kernel_range(self):
@@ -114,20 +182,30 @@ class OfficialBluetoothValidationTests(unittest.TestCase):
             validate_kext_conflicts(self.oc, self.profile['Kernel']['Add'] + [fork])
 
     def test_rejects_two_bluetool_versions(self):
-        next(e for e in self.profile['Kernel']['Add'] if e['BundlePath'] == 'BlueToolFixup.kext')['Enabled'] = True
-        with self.assertRaisesRegex(AssertionError, 'overlapping bundle ID'):
-            validate_kext_conflicts(self.oc, self.profile['Kernel']['Add'])
+        with tempfile.TemporaryDirectory() as directory:
+            oc = Path(directory)
+            source = self.oc / 'Kexts/BlueToolFixup-Tahoe.kext/Contents/Info.plist'
+            for name in ('BlueToolFixup-Tahoe.kext', 'BlueToolFixup.kext'):
+                info = oc / 'Kexts' / name / 'Contents/Info.plist'
+                info.parent.mkdir(parents=True, exist_ok=True)
+                info.write_bytes(source.read_bytes())
+            entries = []
+            for name in ('BlueToolFixup-Tahoe.kext', 'BlueToolFixup.kext'):
+                entry = deepcopy(next(e for e in self.profile['Kernel']['Add'] if e['BundlePath'] == 'BlueToolFixup-Tahoe.kext'))
+                entry['BundlePath'] = name
+                entries.append(entry)
+            with self.assertRaisesRegex(AssertionError, 'overlapping bundle ID'):
+                validate_kext_conflicts(oc, entries)
 
     def test_rejects_loading_before_lilu(self):
         entries = self.profile['Kernel']['Add']
         index = next(i for i, e in enumerate(entries) if e['BundlePath'] == 'IntelBTPatcher.kext')
         entries.insert(0, entries.pop(index))
-        with self.assertRaises(AssertionError):
+        with self.assertRaisesRegex(AssertionError, 'Bluetooth load order'):
             validate_bluetooth_profile(self.main, self.profile, self.oc)
 
     def test_rejects_invalid_controller_nvram_length(self):
-        for config in [self.main, self.profile]:
-            config['NVRAM']['Add']['7C436110-AB2A-4BBB-A880-FE41995C9F82']['bluetoothInternalControllerInfo'] = b'\0' * 13
+        self.profile['NVRAM']['Add']['7C436110-AB2A-4BBB-A880-FE41995C9F82']['bluetoothInternalControllerInfo'] = b'\0' * 13
         with self.assertRaisesRegex(AssertionError, '14 zero bytes'):
             validate_bluetooth_profile(self.main, self.profile, self.oc)
 

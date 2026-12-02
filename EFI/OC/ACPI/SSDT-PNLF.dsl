@@ -1,28 +1,12 @@
 /*
- * Intel ACPI Component Architecture
- * AML/ASL+ Disassembler version 20251212 (64-bit version)
- * Copyright (c) 2000 - 2025 Intel Corporation
- *
- * Disassembling to symbolic ASL+ operators
- *
- * Disassembly of SSDT-PNLF.aml
- *
- * Original Table Header:
- *     Signature        "SSDT"
- *     Length           0x00000095 (149)
- *     Revision         0x02
- *     Checksum         0xEA
- *     OEM ID           "ZPSS"
- *     OEM Table ID     "PNLF"
- *     OEM Revision     0x00000000 (0)
- *     Compiler ID      "INTL"
- *     Compiler Version 0x20240927 (539232551)
+ * ThinkBook 16 G6+ AHP (21LG).
+ * Source recovered from the existing SSDT-PNLF.aml on 2026-11-12.
+ * Recompiled AML payload was checked byte-for-byte; deployed AML is unchanged.
  */
-DefinitionBlock ("", "SSDT", 2, "ZPSS", "PNLF", 0x00000000)
-{
-    External (_SB_.PCI0.GP17.VGA_, DeviceObj)
 
-    Device (\_SB.PCI0.GP17.VGA.PNLF)
+DefinitionBlock ("", "SSDT", 2, "CORP", "PNLF", 0x00000000)
+{
+    Device (PNLF)
     {
         Name (_HID, EisaId ("APP0002"))  // _HID: Hardware ID
         Name (_CID, "backlight")  // _CID: Compatible ID

@@ -1,8 +1,27 @@
 # Intel AX210 官方蓝牙组件：Tahoe 独立实验
 
+## 2026-12-02：主 EFI 已切换至 Tahoe 2.5.3 并实机验证
+
+2026-12-02 同步的本机现网 EFI 已在主配置 `EFI/OC/config.plist` 中启用 Tahoe 蓝牙栈：
+
+| 顺序 | BundlePath | 版本 | 状态 |
+| --- | --- | --- | --- |
+| 前置 | `Lilu.kext` | 1.7.3 | 启用 |
+| 1 | `IntelBluetoothFirmware-Tahoe.kext` | 2.5.3 | 启用 |
+| 2 | `IntelBTPatcher-Tahoe.kext` | 2.5.3 | 启用 |
+| 3 | `BlueToolFixup-Tahoe.kext` | 2.7.2 | 启用 |
+
+三者均为 `Arch=x86_64`、Darwin `25.0.0–25.99.99`，并启用 `ExtendBTFeatureFlags=true`；`bluetoothExternalDongleFailed` 为 1 个零字节，`bluetoothInternalControllerInfo` 为 14 个零字节。本机 macOS Tahoe 26.7.2（`25G332` / Darwin 25.6.0）实机运行中蓝牙控制器已开启。
+
+`variants/ax210-bluetooth-official/config.plist` 保留为 2026-11-04 的官方 Intel 2.4.0 + BlueToolFixup 2.7.2 单蓝牙历史对照配置，不再代表当前主配置；它继续作为官方 2.4.0 的可回退参考，并由校验器检查其固定哈希和自洽性。
+
+## 2026-11-04：历史实验记录
+
+> 以下“改动范围”至“离线检查与边界”为 2026-11-04 的原始记录，保留当时的官方 2.4.0 实验边界；主配置状态已由上面的 2026-12-02 记录取代。
+
 ## 改动范围
 
-2026-11-04（MIRA-31），按用户指定的两个官方来源准备蓝牙实验配置：`variants/ax210-bluetooth-official/config.plist`。基于主配置，仅将原 Intel 固件/补丁条目切换至官方 2.4.0 的现有目录并启用，再启用现有的官方 BlueToolFixup 2.7.2。所有 kext 文件均复用仓库已有副本，未修改二进制。
+2026-11-04（MIRA-31），按用户指定的两个官方来源准备蓝牙实验配置：`variants/ax210-bluetooth-official/config.plist`。基于当时的主配置，仅将原 Intel 固件/补丁条目切换至官方 2.4.0 的现有目录并启用，再启用现有的官方 BlueToolFixup 2.7.2。所有 kext 文件均复用仓库已有副本，未修改二进制。
 
 主 `EFI/OC/config.plist`、历史配置和 `variants/ax210-tahoe/config.plist` 不变。本实验是**仅蓝牙**配置，Wi-Fi 保持禁用；原 `ax210-tahoe` 则是仅 Wi-Fi 配置，蓝牙保持禁用。一次使用一个配置，先分别验证，不把两个实验文件当成可以叠加加载的插件。
 
@@ -31,7 +50,7 @@
 | `BlueToolFixup-Tahoe.kext/Contents/Info.plist` | `a0fcdb909add9c5201f1b188f0a8a70ded80a29f29b9b8a74960cc2aff8ed85a` |
 | `BlueToolFixup-Tahoe.kext/Contents/MacOS/BlueToolFixup` | `f3244382a43866138ff449b14f1e54fb069ad3e4b14cbc753858650efdbbce52` |
 
-Intel 2.4.0 是此次核查时的官方最新正式发布，**不是**仓库保留的 Tahoe 分支 2.5.2。BlueToolFixup 2.7.2 发布说明明确增加 macOS 26 的 `bluetoothd` 补丁；这不构成官方 Intel 2.4.0 已在本机 Tahoe 通过验证的证据。
+Intel 2.4.0 是此次核查时的官方最新正式发布，**不是**当时仓库保留的 Tahoe 分支 2.5.2（当前主配置已使用 2.5.3）。BlueToolFixup 2.7.2 发布说明明确增加 macOS 26 的 `bluetoothd` 补丁；这不构成官方 Intel 2.4.0 已在本机 Tahoe 通过验证的证据。
 
 来源与源码许可：
 
@@ -52,7 +71,7 @@ Intel 2.4.0 是此次核查时的官方最新正式发布，**不是**仓库保�
 
 按 Intel FAQ，Lilu 至少 1.6.2；现有 1.7.3 满足此要求。固件包含 USB `8087:0032` 匹配项，但仍须确认本机实际蓝牙 USB 设备和端口枚举。已有两项 NVRAM 数据原样沿用：`bluetoothExternalDongleFailed` 为一个零字节，`bluetoothInternalControllerInfo` 为 **14 个零字节**。无需为此次实验额外降低安全设置或添加启动参数。
 
-不启用 `IntelBluetoothInjector.kext`，不启用同包面向博通设备的 BrcmPatchRAM/BrcmFirmwareData，也不同时启用 Intel 2.5.2 分支或另一份 BlueToolFixup 2.7.3。Lilu 必须在 IntelBTPatcher 和 BlueToolFixup 之前。目录的 `-Tahoe` 后缀仅用于区分仓库版本，不代表该 BlueToolFixup 文件经过修改。
+不启用 `IntelBluetoothInjector.kext`，不启用同包面向博通设备的 BrcmPatchRAM/BrcmFirmwareData，也不同时启用当时的 Intel 2.5.2 分支或另一份 BlueToolFixup 2.7.3。Lilu 必须在 IntelBTPatcher 和 BlueToolFixup 之前。目录的 `-Tahoe` 后缀仅用于区分仓库版本，不代表该 BlueToolFixup 文件经过修改。
 
 ## 部署、验收与回退
 

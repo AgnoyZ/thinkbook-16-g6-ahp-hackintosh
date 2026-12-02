@@ -1,24 +1,10 @@
 /*
- * Intel ACPI Component Architecture
- * AML/ASL+ Disassembler version 20251212 (64-bit version)
- * Copyright (c) 2000 - 2025 Intel Corporation
- *
- * Disassembling to symbolic ASL+ operators
- *
- * Disassembly of SSDT-USBX.aml
- *
- * Original Table Header:
- *     Signature        "SSDT"
- *     Length           0x000000A6 (166)
- *     Revision         0x02
- *     Checksum         0x3E
- *     OEM ID           "ZPSS"
- *     OEM Table ID     "USBX"
- *     OEM Revision     0x00001000 (4096)
- *     Compiler ID      "INTL"
- *     Compiler Version 0x20240927 (539232551)
+ * ThinkBook 16 G6+ AHP (21LG).
+ * Source recovered from the existing SSDT-USBX.aml on 2026-11-12.
+ * Recompiled AML payload was checked byte-for-byte; deployed AML is unchanged.
  */
-DefinitionBlock ("", "SSDT", 2, "ZPSS", "USBX", 0x00001000)
+
+DefinitionBlock ("", "SSDT", 2, "CORP", "SsdtUsbx", 0x00001000)
 {
     Scope (\_SB)
     {
@@ -35,12 +21,16 @@ DefinitionBlock ("", "SSDT", 2, "ZPSS", "USBX", 0x00001000)
                     })
                 }
 
-                Return (Package (0x04)
+                Return (Package (0x08)
                 {
+                    "kUSBSleepPowerSupply",
+                    0x13EC,
                     "kUSBSleepPortCurrentLimit",
-                    0x0BB8,
+                    0x0834,
+                    "kUSBWakePowerSupply",
+                    0x13EC,
                     "kUSBWakePortCurrentLimit",
-                    0x0BB8
+                    0x0834
                 })
             }
 

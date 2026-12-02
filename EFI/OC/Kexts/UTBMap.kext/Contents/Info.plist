@@ -4,25 +4,23 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>English</string>
-	<key>CFBundleGetInfoString</key>
-	<string>v1.1</string>
-	<key>CFBundleIdentifier</key>
-	<string>com.dhinakg.USBToolBox.map</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.dhinakg.USBToolBox.map</string>
 	<key>CFBundleName</key>
-	<string>UTBMap</string>
+	<string>UTBMap-ThinkBook21LG</string>
 	<key>CFBundlePackageType</key>
 	<string>KEXT</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.1</string>
-	<key>CFBundleSignature</key>
-	<string>????</string>
+	<string>1.2</string>
 	<key>CFBundleVersion</key>
-	<string>1.1</string>
+	<string>1.2</string>
+	<key>CFBundleGetInfoString</key>
+	<string>ThinkBook21LG firmware-derived 13-port map; physical validation pending</string>
 	<key>IOKitPersonalities</key>
 	<dict>
-		<key>XHC0</key>
+		<key>ThinkBook21LG-XHC0</key>
 		<dict>
 			<key>CFBundleIdentifier</key>
 			<string>com.dhinakg.USBToolBox.kext</string>
@@ -49,71 +47,117 @@
 				<dict>
 					<key>HS01</key>
 					<dict>
-						<key>UsbConnector</key>
-						<integer>3</integer>
 						<key>port</key>
 						<data>
 						AQAAAA==
 						</data>
+						<key>UsbConnector</key>
+						<integer>3</integer>
 					</dict>
 					<key>HS02</key>
 					<dict>
-						<key>UsbConnector</key>
-						<integer>3</integer>
 						<key>port</key>
 						<data>
 						AgAAAA==
 						</data>
+						<key>UsbConnector</key>
+						<integer>3</integer>
 					</dict>
 					<key>HS03</key>
 					<dict>
-						<key>UsbConnector</key>
-						<integer>0</integer>
 						<key>port</key>
 						<data>
 						AwAAAA==
 						</data>
+						<key>UsbConnector</key>
+						<integer>0</integer>
 					</dict>
 					<key>HS04</key>
 					<dict>
-						<key>UsbConnector</key>
-						<integer>0</integer>
 						<key>port</key>
 						<data>
 						BAAAAA==
 						</data>
+						<key>UsbConnector</key>
+						<integer>255</integer>
 					</dict>
 					<key>HS05</key>
 					<dict>
-						<key>UsbConnector</key>
-						<integer>255</integer>
 						<key>port</key>
 						<data>
 						BQAAAA==
 						</data>
+						<key>UsbConnector</key>
+						<integer>255</integer>
 					</dict>
 					<key>SS01</key>
 					<dict>
-						<key>UsbConnector</key>
-						<integer>3</integer>
 						<key>port</key>
 						<data>
 						BgAAAA==
 						</data>
+						<key>UsbConnector</key>
+						<integer>3</integer>
 					</dict>
 					<key>SS02</key>
 					<dict>
-						<key>UsbConnector</key>
-						<integer>3</integer>
 						<key>port</key>
 						<data>
 						BwAAAA==
 						</data>
+						<key>UsbConnector</key>
+						<integer>3</integer>
 					</dict>
 				</dict>
 			</dict>
 		</dict>
-		<key>XHC3</key>
+		<key>ThinkBook21LG-XHC1</key>
+		<dict>
+			<key>CFBundleIdentifier</key>
+			<string>com.dhinakg.USBToolBox.kext</string>
+			<key>IOClass</key>
+			<string>USBToolBox</string>
+			<key>IOMatchCategory</key>
+			<string>USBToolBox</string>
+			<key>IONameMatch</key>
+			<array>
+				<string>XHC1</string>
+				<string>pci1022,15ba</string>
+			</array>
+			<key>IOPCIPrimaryMatch</key>
+			<string>0x15ba1022</string>
+			<key>IOProviderClass</key>
+			<string>IOPCIDevice</string>
+			<key>IOProviderMergeProperties</key>
+			<dict>
+				<key>port-count</key>
+				<data>
+				AgAAAA==
+				</data>
+				<key>ports</key>
+				<dict>
+					<key>HS01</key>
+					<dict>
+						<key>port</key>
+						<data>
+						AQAAAA==
+						</data>
+						<key>UsbConnector</key>
+						<integer>255</integer>
+					</dict>
+					<key>SS01</key>
+					<dict>
+						<key>port</key>
+						<data>
+						AgAAAA==
+						</data>
+						<key>UsbConnector</key>
+						<integer>3</integer>
+					</dict>
+				</dict>
+			</dict>
+		</dict>
+		<key>ThinkBook21LG-XHC3</key>
 		<dict>
 			<key>CFBundleIdentifier</key>
 			<string>com.dhinakg.USBToolBox.kext</string>
@@ -140,26 +184,26 @@
 				<dict>
 					<key>HS01</key>
 					<dict>
-						<key>UsbConnector</key>
-						<integer>9</integer>
 						<key>port</key>
 						<data>
 						AQAAAA==
 						</data>
+						<key>UsbConnector</key>
+						<integer>9</integer>
 					</dict>
 					<key>SS01</key>
 					<dict>
-						<key>UsbConnector</key>
-						<integer>9</integer>
 						<key>port</key>
 						<data>
 						AgAAAA==
 						</data>
+						<key>UsbConnector</key>
+						<integer>9</integer>
 					</dict>
 				</dict>
 			</dict>
 		</dict>
-		<key>XHC4</key>
+		<key>ThinkBook21LG-XHC4</key>
 		<dict>
 			<key>CFBundleIdentifier</key>
 			<string>com.dhinakg.USBToolBox.kext</string>
@@ -186,21 +230,21 @@
 				<dict>
 					<key>HS01</key>
 					<dict>
-						<key>UsbConnector</key>
-						<integer>9</integer>
 						<key>port</key>
 						<data>
 						AQAAAA==
 						</data>
+						<key>UsbConnector</key>
+						<integer>9</integer>
 					</dict>
 					<key>SS01</key>
 					<dict>
-						<key>UsbConnector</key>
-						<integer>9</integer>
 						<key>port</key>
 						<data>
 						AgAAAA==
 						</data>
+						<key>UsbConnector</key>
+						<integer>9</integer>
 					</dict>
 				</dict>
 			</dict>

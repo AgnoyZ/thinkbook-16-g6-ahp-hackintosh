@@ -1,6 +1,14 @@
-TEST EFI - THINKBOOK 21LG / RYZEN 7 8845H / TAHOE 26
+TEST EFI - THINKBOOK 21LG / RYZEN 7 8845H / MACOS TAHOE 26.7.2
 
-Default: local ACPI/input fixes, Realtek Ethernet and PhxBringup enabled; AX210 stack, RDNA3Driver and NootedRed disabled.
-Keep the existing verified com.apple.recovery.boot folder on the USB.
-Keep a backup of the USB EFI. This package has not been boot-tested.
-Read README.md at the repository root. This is an isolation test, not a proven fix.
+Verified live on 2026-12-02: macOS Tahoe 26.7.2 (25G332), Radeon 780M
+NullArc acceleration, internal 2560x1600 display, AX210 Wi-Fi/Bluetooth,
+Realtek Ethernet, audio and ELAN06FA touchpad.
+
+The repository copy has all SMBIOS identifiers cleared. Fill in your own
+SystemSerialNumber, MLB, SystemUUID and ROM before use; never deploy this
+sanitized copy as-is over a working EFI.
+
+Keep the existing verified com.apple.recovery.boot folder on the USB and
+keep a backup of the USB EFI. Sleep/hibernation, external display output,
+hardware video encode/decode and DRM playback are not verified.
+Read README.md at the repository root.

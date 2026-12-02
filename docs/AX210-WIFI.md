@@ -1,10 +1,20 @@
 # Intel AX210 Wi-Fi：Tahoe 实验配置
 
+## 2026-12-02：主 EFI 已启用并实机验证
+
+2026-12-02 同步的本机现网 EFI 已在主配置 `EFI/OC/config.plist` 中启用 `AirportItlwm-Tahoe.kext` 2.4.0（`com.zxystd.AirportItlwm`，`Arch=x86_64`，`MinKernel=25.0.0`、`MaxKernel=25.99.99`，`ExecutablePath=Contents/MacOS/AirportItlwm`）。本机 macOS Tahoe 26.7.2（`25G332` / Darwin 25.6.0）实机运行中，原生 AirPort Wi-Fi 已工作，接口为 `en1`；蓝牙同时在主配置中启用。
+
+`variants/ax210-tahoe/config.plist` 保留为 2026-11-04 的单 Wi-Fi 历史对照配置（当时主配置仍禁用该驱动），不再代表当前主配置。其固定哈希、依赖、限制和安装步骤仍然有效；`docs` 与校验器继续检查该变体的自洽性。
+
+## 2026-11-04：历史实验记录
+
+> 以下“本次改动与适用范围”至“实机验收与当前验证边界”为 2026-11-04 的原始记录，保留当时的实验边界；主配置状态已由上面的 2026-12-02 记录取代。
+
 ## 本次改动与适用范围
 
-核查日期：2026-11-04（MIRA-31）。当前主 EFI 是尚未实机确认的 Tahoe 26 测试构建；此前确认能进入的 Sonoma Recovery 不是同一个系统目标。
+核查日期：2026-11-04（MIRA-31）。当时主 EFI 是尚未实机确认的 Tahoe 26 测试构建；此前确认能进入的 Sonoma Recovery 不是同一个系统目标。
 
-主 EFI 原已包含禁用的 `AirportItlwm-Tahoe.kext`。从用户指定的 laobamac 发布页下载并核验后，确认其 Info.plist 和可执行文件均与 Tahoe RELEASE 包逐字节一致，因此无需重复添加或替换驱动。新增 `variants/ax210-tahoe/config.plist`，仅启用这个现有条目；主配置、历史配置及其他驱动均保留。
+主 EFI 原已包含禁用的 `AirportItlwm-Tahoe.kext`。从用户指定的 laobamac 发布页下载并核验后，确认其 Info.plist 和可执行文件均与 Tahoe RELEASE 包逐字节一致，因此无需重复添加或替换驱动。新增 `variants/ax210-tahoe/config.plist`，仅启用这个现有条目；当时主配置、历史配置及其他驱动均保留。
 
 该实验配置面向 **macOS Tahoe 26.x / Darwin 25.x / x86_64 / Intel AX210**。上游匹配表包含 AX210 的 PCI ID `8086:2725`；源码还包含对应 AX210 硬件配置。但这不证明本机装入的网卡型号、子系统 ID 或实际联网已经验证，首次测试仍需确认硬件。不要据此声称支持 6 GHz 或整套 Wi-Fi 6E 功能。
 
@@ -50,7 +60,7 @@
 
 该 bundle 声明依赖系统原生 `corecapture`、`IO80211Family`、`IOSkywalkFamily`、`IONetworkingFamily`、`IOPCIFamily` 和 KPI。未声明对 Lilu 或蓝牙驱动的依赖；当前 Lilu 等条目的原有顺序不变。这是原生 Wi-Fi 界面的 AirportItlwm 路线，**不需要 HeliPort**，也不同时安装/启用独立 `itlwm.kext`。
 
-本次不引入 OCLP 根补丁、旧版 IO80211/IOSkywalk 替换、系统 kext 阻止或额外安全设置调整；所选分支直接针对 Tahoe ABI 构建。主配置已有的 AMFIPass、SIP、AMFI、SecureBootModel 设置原样继承，不把它们解释为本驱动普遍要求，也不据此保证所有系统依赖会成功加载。若实机日志显示原生依赖缺失，先记录当前系统 build 和依赖错误，另行核查，不盲目套用其他 AirportItlwm 版本的补丁教程。
+本次不引入 OCLP 根补丁、旧版 IO80211/IOSkywalk 替换、系统 kext 阻止或额外安全设置调整；所选分支直接针对 Tahoe ABI 构建。当时主配置已有的 AMFIPass、SIP、AMFI、SecureBootModel 设置原样继承，不把它们解释为本驱动普遍要求，也不据此保证所有系统依赖会成功加载。若实机日志显示原生依赖缺失，先记录当前系统 build 和依赖错误，另行核查，不盲目套用其他 AirportItlwm 版本的补丁教程。
 
 旧 `AirportItlwm.kext`（2.3.0）虽在磁盘中，但不在实验配置的启用列表；不得与 Tahoe 版本同时加载。不要启用另一份相同 Bundle ID 的驱动，或同时加载 `itlwm.kext`。蓝牙的 `IntelBluetoothFirmware[-Tahoe]`、`IntelBTPatcher[-Tahoe]`、`BlueToolFixup[-Tahoe]` 维持原状态，Wi-Fi 成功不等于蓝牙成功。
 

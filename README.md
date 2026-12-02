@@ -1,69 +1,78 @@
 # ThinkBook 16 G6+ AHP 黑苹果实验 EFI
 
-> 状态截至 2026-11-03：`EFI/` 已切换为 2026-11-02 的 Tahoe 26 测试构建（启用 PhxBringup 与 RealtekRTL8111，AX210 四件套与显卡驱动保持禁用）。
-> **该构建尚未在本次同步中做实机启动验证；此前用户确认的是 Sonoma Recovery 基线。**
-> USB 外设异常、磁盘服务超时和完整安装均未解决。仓库配置已移除机器唯一标识，不能原样覆盖个人启动配置。
+> 状态截至 2026-12-02：`EFI/` 已同步自本机现网运行的 macOS Tahoe 26.7.2（Build 25G332，Darwin 25.6.0）EFI，Radeon 780M NullArc 图形栈已在本机实机工作。
+> 仓库副本已清空全部 SMBIOS 标识（序列号、MLB、UUID、ROM）。部署前必须填写自己的标识，不能原样覆盖个人启动配置。
+> 睡眠/休眠、外接显示、硬件视频编解码、FairPlay 等仍未验证，见“工作与限制”。
 
-## 设备与目标
-- 联想 ThinkBook 16 G6+ AHP（21LG），Ryzen 7 8845H / Radeon 780M。
-- 当前采集内核为 Darwin 23.6.0（23G93），macOS Sonoma Recovery。
-- 安装目标为 HIKSEMI 256GB 外置 USB SSD；不修改内置 Windows 盘的 EFI。
+## 设备与系统
+
+- 联想 ThinkBook 16 G6+ AHP（`21LG`）；AMD Ryzen 7 8845H（Hawk Point，8C/16T）；AMD Radeon 780M（`1002:1900`，rev `0x00cc`）；Intel AX210 Wi-Fi/蓝牙；CSO1615 `2560x1600 @ 120 Hz` 内屏；ELAN06FA I2C Precision Touchpad；Realtek RTL8111 以太网。
+- macOS Tahoe 26.7.2（`25G332`）/ Darwin 25.6.0，安装在内置 NVMe APFS。
+- OpenCore 1.0.8 DEBUG（`DBG-108-2026-09-27`，与官方 1.0.8 DEBUG 发布二进制逐字节一致），OpenCanopy `Acidanthera\GoldenGate` 图形选择器，`Timeout=3`，`UIScale=1`。
+- SMBIOS 为 `MacBookPro16,1`；个人序列号、MLB、UUID、ROM 只存在于本机 EFI，不在仓库中。
 
 ## 目录
-- `EFI/`：2026-11-02 Tahoe 26 测试构建的脱敏副本；含 PhxBringup 与 RealtekRTL8111，启动结果待实机验证。
-- `EFI/OC/ACPI/SSDT-TPDF.dsl` / `.aml`：本机触控板局部状态方法补丁，必须配合 config 中的精确重命名。
-- `variants/`：EC、低分辨率、内置键盘、修复前 I2C 轮询历史对照；见各目录和 `variants/README.md`。
-- `scripts/collect-input.sh`：64 项、10 阶段的本地 Recovery 诊断采集脚本。
-- `tools/validate_repository.py`：离线 plist、依赖引用、标识清理、AML 校验检查。
-- `docs/STATUS.md`、`docs/COMPONENTS.md`：实测状态与组件启用列表。
-- `docs/DIAGNOSTICS.md`：采集、挂载排查及隐私边界。
-- `docs/GPU-SUPPORT.md`：780M 实验驱动支持核查、来源及本机未验证边界。
-- `variants/ax210-tahoe/`、`docs/AX210-WIFI.md`：AX210 / Tahoe 无线实验配置，已核实 laobamac alpha 7204c69 发布包，仅在实验配置中启用 Wi-Fi；主配置和蓝牙保持不变。
-- `variants/ax210-bluetooth-official/`、`docs/AX210-BLUETOOTH.md`：官方 Intel 蓝牙 2.4.0 + BlueToolFixup 2.7.2 的独立 Tahoe 实验，主配置与原 Wi-Fi 实验不变。
-- `AGENTS.md`：每次修改必须校验、提交、推送并确认结果的项目规则。
 
-## 实测边界
+- `EFI/`：2026-12-02 本机实机运行的 Tahoe 26.7.2 + Radeon 780M NullArc 基线，已脱敏。
+- `variants/`：历史诊断节点与 2026-11-04 AX210 单项对照配置；当前主 EFI 已直接启用 Wi-Fi 和蓝牙，这些目录只作历史参考。
+- `tools/validate_repository.py`：离线 plist、标识、依赖引用、AML 校验和、Mach-O 架构、kext 冲突、固定哈希、OpenCore 二进制与仓库卫生检查。
+- `tools/test_validate_repository.py`：上述检查的回归测试。
+- `docs/STATUS.md`：按日期记录的实机状态与验证边界。
+- `docs/COMPONENTS.md`：当前 `config.plist` 的 Kernel/Add、ACPI、UEFI 驱动、DeviceProperties 与 boot-args 清单。
+- `docs/GPU-SUPPORT.md`：780M NullArc 的实机证据、EFI 与 macOS 用户态边界及剩余限制。
+- `docs/AX210-WIFI.md`、`docs/AX210-BLUETOOTH.md`：AX210 驱动的来源、哈希、验证与回退说明。
+- `docs/DIAGNOSTICS.md`：诊断采集的隐私边界。
+- `scripts/collect-input.sh`：本地只读诊断采集脚本。
+
+## 工作与限制
+
 | 项目 | 状态 |
 | --- | --- |
-| 进入 Recovery、EC 补丁 | 用户确认；日志支持 |
-| 内置键盘 | 用户确认可用，单次按键不连跳 |
-| ELAN06FA 触控板 | 用户确认指针移动非常流畅、实体按压点击正常；TPDF、Precision Touchpad、Apple Multitouch 驱动链已出现 |
-| 触控板模式 | I2C 轮询；双指滚动尚未测试，轻点点击、其他手势和唤醒未验证 |
-| 外接 USB 键鼠 | 用户确认外接鼠标特别卡，与流畅的触控板形成对照；USB 键盘最新状态未确认；日志仍见 HID 服务超时 |
-| HIKSEMI 外置盘 | 能识别、手动挂载并写入诊断；仍有 UAS 请求中止及 diskutil list 超时 |
-| 低分辨率 | 1366x854 已生效，但用户未观察到卡顿改善 |
-| 780M 图形加速 | 本机尚无成功证据；当前 EFI 仅启用 nullarc 的 PhxBringup 辅助驱动，RDNA3Driver、NootedRed 仍禁用，见 GPU-SUPPORT |
-| Tahoe 26 测试构建（当前 EFI） | 2026-11-02 打包；PhxBringup 与 RealtekRTL8111 启用，AX210 四件套、显卡驱动禁用；本次未做启动验证 |
-| 安装、网络、音频、蓝牙、睡眠 | 未完成验证 |
+| 内屏显示 | 实机工作：CSO1615 `2560x1600 @ 120.00 Hz`，`1280x800 HiDPI` |
+| Radeon 780M 图形 | 实机工作：Metal 3，4 GB VRAM（High-UMA），零拷贝 framebuffer，PM 活跃 |
+| Wi-Fi | 实机工作：`AirportItlwm-Tahoe.kext` 2.4.0，原生 AirPort，接口 `en1` |
+| 蓝牙 | 实机工作：Intel Tahoe 2.5.3 三件套 + `ExtendBTFeatureFlags=true`，控制器已开启 |
+| 以太网 | 实机工作：`RealtekRTL8111.kext`，接口 `en0` |
+| 音频 | 实机工作：Built-in Output、Built-in Microphone、Built-in Line-In |
+| 键盘 / 触控板 | 实机工作：VoodooPS2 2.3.8 + VoodooI2C 2.9.1 + `SSDT-TPDF` 精确补丁 |
+| USB | 实机工作：USBToolBox + 21LG 13 端口 `UTBMap` + `ItlXhciKick` 1 ms xHCI kick |
+| 电池 / EC / NVMe / 关机 | 实机工作：VirtualSMC、SMCBatteryManager、`SSDT-EC-ThinkBook`、NVMeFix、S5 `_PTS(5)` 补丁 |
+| 睡眠 / 休眠（S3/S0ix） | 未验证 |
+| 外接 HDMI / USB-C 显示 | 未验证 |
+| 硬件视频解码 / 编码（VCN） | 未验证 |
+| FairPlay / Apple DRM 播放 | 未验证 |
+| 复杂 Metal 计算边界 | 上游 nullarc 仍在开发，未做完整验证 |
+| AirDrop / AWDL / WPA3-only | AirportItlwm 不支持或未验证 |
 
-## 当前补丁和驱动
-真实 EC 为 `\_SB.PCI0.LPC0.EC0`；`SSDT-EC-ThinkBook.aml` 仅为 Darwin 添加假 EC，保留真实 EC0。
-PS/2 只启用控制器和键盘插件，PS/2 Mouse、Trackpad 与其 VoodooInput 副本保持禁用。
-I2C 启用 Services、控制器、其 VoodooInput 和 HID；GPIO 仍禁用，保留 `-vi2c-force-polling`。
+## EFI 与 macOS 系统组件边界
 
-`SSDT-TPDF.aml` 配合唯一 33 字节 DSDT 匹配，将本机 TPDF 的 `_STA` 重命名为 `XSTA`。
-Darwin 下仅绕过 TPDF 的 Windows TPOS 条件，仍要求原有 TPID=6；其他系统执行原方法。
-该补丁不是通用机型方案；BIOS/ACPI 变化后必须重新核对。不能单独复制 AML 或单独启用重命名。
+**EFI 内（本仓库同步）**：`PhxBringup.kext` 1.0.0（build 34 `E3`，UUID `4A5DC6E3`）、`PhxCPPC.kext` 1.0.2（nullarc #21 AMD CPPC/EPP sysctls，UUID `C21B84A9`）、`ThinkBookPanelEDID.kext` 1.0.0（CSO1615 EDID）、`BrightnessKeys.kext` 1.0.4、`SSDT-PNLF.aml`、`SSDT-BFCOPY.aml` 与 build34 ACPI patch、`DeviceProperties`（`phx-edid`、`phx-legacy-boot`）以及 `boot-args` 中的 `phxdebug=1 phx780m=1 phx_uma_vram=2`。
 
-USBToolBox 与 UTBDefault 是临时方案。随附 UTBMap、USBPorts 仍禁用，不代表本机已完成 USB 定制。
-当前实验启动参数降低了部分安全限制，不能视为安全的日常生产配置。
+**不在 EFI 内，必须在 macOS 系统中按 nullarc 指南另行安装**：`PhxAccel.kext`（通过 AuxKC 加载）、`/Library/GPUBundles/NVMTLDriver.bundle`、Mesa RADV Vulkan 库、GPU 固件 / `mesboot`，以及可选的电源持久化 LaunchDaemon `/Library/LaunchDaemons/local.nullarc.phx-power-tune.plist`。
 
-2026-11-02 构建新增：`PhxBringup.kext`（nullarc 0.3.0-alpha 辅助驱动，MinKernel 25.0.0）与 `RealtekRTL8111.kext` 启用；`AirportItlwm-Tahoe`、`IntelBluetoothFirmware-Tahoe`、`IntelBTPatcher-Tahoe`、`BlueToolFixup-Tahoe` 随包提供但禁用；`RDNA3Driver`、`NootedRed` 仍禁用。
-启动参数改为 `amfi_get_out_of_my_way=0x1` 并加入 `phxdebug=1`，启动菜单分辨率改为 `Max`。只启用 PhxBringup 不等于 nullarc 图形驱动已完成安装，详见 GPU-SUPPORT。
+只启用 `PhxBringup.kext` 不等于完成图形加速安装；仓库不包含上述 macOS 用户态组件，也不包含 Apple 系统文件。
+
+## 安全边界
+
+当前为 Tahoe + NullArc 实验配置，启用了 `csr-active-config=7F080000`、`amfi=0x80`、`amfi_get_out_of_my_way=0x1`、`-amfipassbeta`、`SecureBootModel=Disabled` 和 `AMFIPass.kext`。这些设置降低系统完整性保护，不能视为安全的日常生产配置。
 
 ## 部署前
 
-AX210 首次测试使用独立的 [`variants/ax210-tahoe/`](variants/ax210-tahoe/)，仅适用于 Tahoe 26.x / Darwin 25.x。现有 `AirportItlwm-Tahoe.kext` 已与指定 RELEASE 资产逐文件核对，无需再次下载或替换；不需要 HeliPort，不包含蓝牙启用。尚未实机验证，安装、限制和回退见 [`docs/AX210-WIFI.md`](docs/AX210-WIFI.md)。
-
-蓝牙另用 [`variants/ax210-bluetooth-official/`](variants/ax210-bluetooth-official/) 测试：只启用官方 Intel 固件、IntelBTPatcher 和 BlueToolFixup，Wi-Fi 保持禁用，且不混用保留的 Tahoe 2.5.2 分支。安装、依赖与回退见 [`docs/AX210-BLUETOOTH.md`](docs/AX210-BLUETOOTH.md)。
-
 1. 保存实际可启动的完整个人 EFI；仓库同步不等于已经备份实际启动分区。
-2. 配置自己的 `SystemSerialNumber`、`MLB`、`SystemUUID`、`ROM`；仓库对应字段为空或零值。
-3. 运行 `python tools/validate_repository.py`，再用匹配 OpenCore 版本的 ocvalidate 校验；2026-11-04 已比对确认当前二进制为官方 OpenCore 1.0.8 DEBUG，并用同包 ocvalidate 校验主配置、AX210 Wi-Fi 及官方蓝牙实验配置，均无错误。这不代替个人部署副本的校验或实机测试。
-4. 只部署到确认过型号与容量的外置启动分区，结构为根目录 `EFI/BOOT` 与 `EFI/OC`。
-5. 不抹整块外置盘，不动 Windows EFI，不自动 Reset NVRAM；测试出问题恢复个人备份。
+2. 填写自己的 `SystemSerialNumber`、`MLB`、`SystemUUID`、`ROM`；仓库对应字段为空或零值。
+3. 运行离线检查：
+
+   ```sh
+   python3 tools/validate_repository.py
+   python3 -m unittest discover -s tools -p 'test_*.py' -v
+   git diff --check
+   ```
+
+4. 再用与实际 OpenCore 构建匹配的 `ocvalidate` 校验个人副本；仓库检查不代替 `ocvalidate` 或实机测试。
+5. 只部署到确认过型号与容量的启动分区，结构为根目录 `EFI/BOOT` 与 `EFI/OC`；不覆盖内置 Windows EFI，不抹盘，不自动 Reset NVRAM。
+6. 出问题时恢复测试前的完整个人 EFI，不要用关闭更多安全机制代替排查。
 
 ## 同步和隐私
-每个完成的修改批次都同步 GitHub：更新说明、脱敏校验、提交、推送、核对远端。
-已验证基线与未验证实验分开记录；推送失败必须明确报告，不把本地提交当成远端成功。
-不上传原始诊断、截图、DSDT、个人配置、系统镜像或凭据。第三方许可见 `THIRD_PARTY_NOTICES.md`。
+
+每个完成的修改批次都同步 GitHub：更新说明、脱敏校验、提交、推送、核对远端。已验证基线与未验证实验分开记录；推送失败必须明确报告，不把本地提交当成远端成功。
+不上传原始诊断、OpenCore 日志、照片、原始固件/DSDT、个人配置、系统镜像、凭据或唯一机器标识。第三方许可见 `THIRD_PARTY_NOTICES.md`。

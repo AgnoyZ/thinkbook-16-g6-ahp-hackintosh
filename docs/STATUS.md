@@ -71,3 +71,16 @@
 - 主配置、历史配置、原 Wi-Fi 实验配置、所有驱动文件、启动参数及安全设置不变。该新配置中 Wi-Fi 仍禁用，不混用 Intel 2.5.2 分支或 BlueToolFixup 2.7.3，不启用 IntelBluetoothInjector。
 - 离线校验通过：53 个 plist / 7 份配置，16 项回归测试，主配置及两个 AX210 实验配置均通过匹配的 OpenCore 1.0.8 ocvalidate。新增检查覆盖官方文件哈希、AX210 USB 匹配、Lilu 版本/顺序、NVRAM 长度、双版本冲突与实验隔离。
 - 未写入实际启动分区，未做本机蓝牙配对、重连、音频或睡眠唤醒测试；USB 端口仍需实机核查，不宣称官方 Intel 2.4.0 已在 Tahoe 上通过验收。完整来源、哈希和安装回退见 [AX210-BLUETOOTH.md](AX210-BLUETOOTH.md)。
+
+## 2026-12-02：同步本机现网运行的 macOS 26.7.2 + Radeon 780M NullArc EFI 基线
+
+- 从 2026-12-02 捕获的本机只读快照 `live-efi-snapshot-20261202/EFI` 同步 `EFI/`，未访问 `/dev/disk0s1`、未改动实际启动 EFI 或 Windows EFI。
+- 本机运行 macOS Tahoe 26.7.2（Build `25G332`）/ Darwin 25.6.0；OpenCore 1.0.8 DEBUG（`DBG-108-2026-09-27`，`EFI/BOOT/BOOTx64.efi` 和 `EFI/OC/OpenCore.efi` 均与官方 1.0.8 DEBUG 发布包逐字节一致），OpenCanopy `Acidanthera\GoldenGate`，`Timeout=3`、`UIScale=1`。
+- 主配置启用 `AirportItlwm-Tahoe.kext` 2.4.0（Tahoe `25.0.0–25.99.99`，实机 `en1`）与 Tahoe 蓝牙三件套 `IntelBluetoothFirmware-Tahoe.kext` 2.5.3、`IntelBTPatcher-Tahoe.kext` 2.5.3、`BlueToolFixup-Tahoe.kext` 2.7.2，并启用 `ExtendBTFeatureFlags=true`；实机蓝牙控制器已开启。
+- 主配置同时启用 `PhxBringup.kext` 1.0.0、`PhxCPPC.kext` 1.0.2、`SimpleHDA.kext` 1.0.1、`ItlXhciKick.kext` 0.1.0、`ThinkBookPanelEDID.kext` 1.0.0、`RealtekRTL8111.kext`、VoodooPS2/VoodooI2C、USBToolBox/UTBMap、VirtualSMC/Battery/EC/NVMeFix 等当前基线组件；`UTBDefault.kext`、`VoodooGPIO`、PS2 Mouse/Trackpad 与第二个 `VoodooInput` 保持禁用。
+- 实机图形状态：Radeon 780M 以 `PhxBringup`/NullArc 栈工作，Metal 3，4 GB VRAM（High-UMA，`phx_uma_vram=2`，`phx-fb-size=4294967296`，`phx-uma-full-bytes=3959422976`，`phx-uma-alias-matched=Yes 4096/4096`，`debug.phx_mem_cap_mb=6144`），内屏 `2560x1600 @ 120.00 Hz`（`1280x800 HiDPI`），零拷贝 framebuffer（`debug.phxfb_zerocopy=1`），PM 活跃（`debug.phx_pm_mode=1`、`cg=1`、`gfxclk=800`、`phx_hang_kills=0`）。`PhxAccel.kext`、`NVMTLDriver.bundle`、Mesa RADV、GPU 固件与可选电源 LaunchDaemon 属 macOS 用户态/系统组件，不在 EFI 内。
+- 同步时排除全部 `.config-before-*`、`Nullarc34Install3Rollback/`、`PhxBringup-HostReadOnly-rollback-*`、`PhxBringup-UMA-backup-*`、`.PhxBringup-before-*`、`*.bak`、`*.hex`、`opencore-*.txt`、`DSDT*` 与 `.DS_Store`/`._*`；移除已不在现网 EFI 的 `RDNA3Driver`、`NootedRed`、`HoRNDIS`、`RtWlanU*`、`Rtl89Driver`、`NullEthernet`、`RealtekBluetoothFirmware`、`RealtekCardReader`、旧 `BlueToolFixup` 2.7.3 及未使用的 `SSDT-ALS0`/`SSDT-EC`/`SSDT-RMNE`/`SSDT-USB-Reset`/`SSDT-XOSI`。
+- `EFI/OC/config.plist` 用 `plistlib` 清空全部 `IDENTITY_KEYS`：`SystemSerialNumber`、`MLB`、`SystemUUID` 为空字符串，`ROM`/`PasswordHash`/`PasswordSalt` 为空字节，`bluetoothInternalControllerInfo` 为 14 个零字节；`SystemProductName` 保留 `MacBookPro16,1`，其余 ACPI/Booter/DeviceProperties/Kernel/Misc/NVRAM/PlatformInfo/UEFI 设置与快照逐项一致。`phx-edid` 的 EDID 序列字段为 `00000000`。
+- 校验器扩展：新增主基线断言（Tahoe Wi-Fi/蓝牙、核心 kext、UEFI 驱动、ACPI 表、三条 DSDT patch、boot-args、DeviceProperties）、仓库卫生检查（隐藏备份 plist、kext 备份目录、rollback/backup 目录、`.bak`、`.hex`、`.DS_Store`、`._*`）和 OpenCore 1.0.8 DEBUG 二进制哈希检查；保留 AX210 与官方蓝牙固定哈希、Mach-O、冲突、NVRAM 和实验配置自洽检查。回归测试 23 项通过。
+- 仍未验证：完整 S3/S0ix 睡眠与休眠、外接 HDMI/USB-C 输出、VCN 硬件编解码、FairPlay/Apple DRM、复杂 Metal 计算边界，以及 AirDrop/AWDL/WPA3-only。
+- 已完成全部离线校验（46 个 plist、7 份配置、23 项回归测试、OpenCore 1.0.8 DEBUG 二进制核验、零 SMBIOS/隐私与零回退残余审计）并同步推送至私有仓库远端 `main`。
