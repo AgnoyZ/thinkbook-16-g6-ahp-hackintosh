@@ -36,7 +36,8 @@
 | 音频 | 实机工作：Built-in Output、Built-in Microphone、Built-in Line-In |
 | 键盘 / 触控板 | 实机工作：VoodooPS2 2.3.8 + VoodooI2C 2.9.1 + `SSDT-TPDF` 精确补丁 |
 | USB | 实机工作：USBToolBox + 21LG 13 端口 `UTBMap` + `ItlXhciKick` 1 ms xHCI kick |
-| 电池 / EC / NVMe / 关机 | 实机工作：VirtualSMC、SMCBatteryManager、`SSDT-EC-ThinkBook`、NVMeFix、S5 `_PTS(5)` 补丁 |
+| 电池 / EC / NVMe | 实机工作：VirtualSMC、SMCBatteryManager、`SSDT-EC-ThinkBook`、NVMeFix |
+| 关机（S5） | 未解决：能进入 S5 并断电，但 macOS 关机后会立即自动上电；`_PTS(5)` `PWDE` patch 已应用但未消除问题（Item #41）。离线 `_PRW` 抑制实验见 `variants/prw-s5-suppression` |
 | 睡眠 / 休眠（S3/S0ix） | 未验证 |
 | 外接 HDMI / USB-C 显示 | 未验证 |
 | 硬件视频解码 / 编码（VCN） | 未验证 |

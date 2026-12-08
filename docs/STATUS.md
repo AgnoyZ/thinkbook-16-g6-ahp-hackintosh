@@ -84,3 +84,13 @@
 - 校验器扩展：新增主基线断言（Tahoe Wi-Fi/蓝牙、核心 kext、UEFI 驱动、ACPI 表、三条 DSDT patch、boot-args、DeviceProperties）、仓库卫生检查（隐藏备份 plist、kext 备份目录、rollback/backup 目录、`.bak`、`.hex`、`.DS_Store`、`._*`）和 OpenCore 1.0.8 DEBUG 二进制哈希检查；保留 AX210 与官方蓝牙固定哈希、Mach-O、冲突、NVRAM 和实验配置自洽检查。回归测试 23 项通过。
 - 仍未验证：完整 S3/S0ix 睡眠与休眠、外接 HDMI/USB-C 输出、VCN 硬件编解码、FairPlay/Apple DRM、复杂 Metal 计算边界，以及 AirDrop/AWDL/WPA3-only。
 - 已完成全部离线校验（46 个 plist、7 份配置、23 项回归测试、OpenCore 1.0.8 DEBUG 二进制核验、零 SMBIOS/隐私与零回退残余审计）并同步推送至私有仓库远端 `main`。
+
+## 2026-12-08：Item #41 关机后立即自动上电，离线 `_PRW` 抑制实验
+
+- 用户确认 BIOS 没有设置任何唤醒触发，Option A（BIOS 唤醒开关）排除；本次仍未部署、未挂载 ESP、未写 NVRAM/pmset、未关机或重启。
+- 只读审计确认 `_PRW` 只存在于 4 张 LENOVO `CB-01   ` 表：DSDT（`GPP0`）、SSDT-21（`GPP1/GPP8/GPP2/GPP5`）、SSDT-27（`XHC2/XHC3/XHC4/NHI0/NHI1` 及未纳入本次范围的 `GP11/GP11.SWUS/GP12/GP12.SWUS`）、SSDT-28（`XHC0/XHC1`）。`\_SB.PWRB` 没有 `_PRW`，电源键走 FADT 固定事件。固件只有 DSDT 内的共享 `GPRW` 助手，且仅 `GPP0` 和 SSDT-21 使用；不存在 `UPRW`。
+- 现有 S5 `PWDE` patch 经字节核对只命中一次并会应用，但实机仍“灯灭又亮”，说明它不足以阻止自动上电；`UEFI Power Off` 能保持关机，EC/硬件可以停在 S5。
+- 新增离线变体 `variants/prw-s5-suppression`：4 条 `_PRW -> XPRW` 重命名 patch（按 `TableSignature + OemTableId + TableLength` 精确限定到 DSDT/SSDT-21/SSDT-27/SSDT-28）与 `EFI/OC/ACPI/SSDT-S5-PRW.aml`，Darwin 下对 12 个设备返回 `{GPE, Zero}`，非 Darwin 回退原 `XPRW()`。主 `EFI/OC/config.plist` 与基线断言未改。
+- 离线校验：`iasl` 20200925 零错误/零警告（AML 1204 字节，OEM Table ID `TBS5PRW`，校验和正确）；OpenCore 1.0.8 官方 `ocvalidate` 对主配置和变体均 `No issues found`；`tools/validate_repository.py` 47 个 plist / 8 份配置通过；23 项回归测试通过。逐表模拟 patch 引擎命中数与预期一致（1/4/5/2）。
+- 文档修正：README 与 `docs/COMPONENTS.md` 不再把 `PWDE` patch 描述为已修复关机。
+- 尚未实机验证。测试顺序：先做拔掉全部 USB/网线、关 Wi-Fi 的零编辑对照；再单独部署本变体；若仍上电，依次单独测试扩展 SSDT-27 `Count=9`（覆盖 GP11/GP12/SWUS）、`DisableRtcChecksum=true`、禁用 `ItlXhciKick.kext`，最后才评估 `_PTS(5)` 的 `BSMI`/`GSMI`/`EC0.S5ST` 隔离。部署需等 P0 图形项 #40 释放重启/ESP 锁。

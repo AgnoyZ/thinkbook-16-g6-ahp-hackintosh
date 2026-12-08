@@ -67,7 +67,7 @@
 
 ## 启用的 ACPI patch
 
-1. ThinkBook S5 关机修复：在 `_PTS(5)` 中跳过固件 `PWDE=One` 唤醒布置（`Find` 6 字节，`Count=1`，`TableSignature=DSDT`）。
+1. ThinkBook S5 关机修复：在 `_PTS(5)` 中跳过固件 `PWDE=One` 唤醒布置（`Find` 6 字节，`Count=1`，`TableSignature=DSDT`）。注意：该 patch 已确认应用，但 Item #41 实机仍出现关机后立即上电，不能把它描述为已修复；离线 `_PRW` 抑制实验见 `variants/prw-s5-suppression`。
 2. ELAN06FA 精确 33 字节 `TPDF._STA -> XSTA`：`TableSignature=DSDT`、`Count=1`，`Find[2:6] == b'_STA'`、`Replace[2:6] == b'XSTA'`，其余字节一致；必须配合 `SSDT-TPDF.aml`。
 3. build34 local log-buffer copy：精确 7 字节 `Find`/`Replace`，`TableSignature=DSDT`、`Count=1`。
 

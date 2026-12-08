@@ -11,6 +11,7 @@
 | touchpad-polling | 增加 I2C 驱动和轮询参数，无 TPDF ACPI 补丁 | 触控板尚不能移动，是修复前对照 |
 | ax210-tahoe | 2026-11-04 历史配置：当时主 EFI 仅启用 AirportItlwm-Tahoe，限定 Darwin 25.x | 历史 Wi-Fi 单项对照；当前主 EFI 已直接启用 Wi-Fi，见 AX210-WIFI |
 | ax210-bluetooth-official | 2026-11-04 历史配置：当时主 EFI 切换并启用官方 Intel 2.4.0 + BlueToolFixup 2.7.2，限定 Darwin 25.x | 历史蓝牙单项对照；当前主 EFI 使用 Tahoe 2.5.3 栈，此目录保留为官方 2.4.0 回退参考，见 AX210-BLUETOOTH |
+| prw-s5-suppression | 2026-12-08 离线实验：在 2026-12-02 基线上增加 4 条 `_PRW -> XPRW` ACPI patch 与 `SSDT-S5-PRW.aml` | Item #41：抑制 GPP0/1/2/5/8、XHC0-4、NHI0/1 的 S3/S4/S5 唤醒；未实机验证，部署前先做拔 USB 的零编辑对照，见目录内 README |
 | 主 `EFI/OC/config.plist` | 2026-12-02 本机现网 macOS Tahoe 26.7.2 + Radeon 780M NullArc 基线 | 已实机运行；仓库副本已脱敏，部署前必须填写自己的 SMBIOS |
 
 `ax210-tahoe` 与 `ax210-bluetooth-official` 是 2026-11-04 的单项对照配置，不是当前主配置的替代品。当前主 EFI 已同时启用 Wi-Fi 与蓝牙；若要使用这两个历史配置，应按各自 README 恢复到独立的个人副本，不要把历史配置覆盖到当前工作 EFI。
