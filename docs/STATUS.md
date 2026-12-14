@@ -103,3 +103,10 @@
 - 校验器扩展：新增主基线断言（Tahoe Wi-Fi/蓝牙、核心 kext、UEFI 驱动、ACPI 表、三条 DSDT patch、boot-args、DeviceProperties）、仓库卫生检查（隐藏备份 plist、kext 备份目录、rollback/backup 目录、`.bak`、`.hex`、`.DS_Store`、`._*`）和 OpenCore 1.0.8 DEBUG 二进制哈希检查；保留 AX210 与官方蓝牙固定哈希、Mach-O、冲突、NVRAM 和实验配置自洽检查。回归测试 23 项通过。
 - 仍未验证：完整 S3/S0ix 睡眠与休眠、外接 HDMI/USB-C 输出、VCN 硬件编解码、FairPlay/Apple DRM、复杂 Metal 计算边界，以及 AirDrop/AWDL/WPA3-only。
 - 已完成全部离线校验（46 个 plist、7 份配置、23 项回归测试、OpenCore 1.0.8 DEBUG 二进制核验、零 SMBIOS/隐私与零回退残余审计）并同步推送至私有仓库远端 `main`。
+
+## 2026-12-14 — Strict AMFI + NMTrust & Hardened PhxBringup v2 (Item #48)
+
+- Enabled `NMTrust.kext` 1.0.0 (`E5E800F4`, after `Lilu.kext`, paired with AuxKC `NMTrustList.kext`) and disabled `AMFIPass.kext`.
+- Removed `amfi=0x80`, `amfi_get_out_of_my_way=0x1`, and `-amfipassbeta` from `boot-args` (new `boot_args_sha256` synced to both `/Users/Shared/phx-v2/startup/startup-config.{m2,trial}.json`).
+- Updated `PhxBringup.kext` to hardened v2 (`D5FDA1EF`, `kKextBuild=36`, CSPRNG `SurfaceShare` cookie + overflow-safe `BoTable`/`WiredBudget` + selector-22 guard + VCN 4.0.2).
+- Live acceptance (Boot `DDEF3DDA`): `debug.nmtrust_routed=2`, `nmtrust_hashes=8`, full 780M zero-copy/hwcursor/VCN 4.0.2 H.264 & HEVC 1080p encode+decode PASS with 0 faults, and 3-way Hardened Runtime Library Validation proof confirmed unlisted and out-of-folder (`/tmp`) dylibs are rejected by AMFI.

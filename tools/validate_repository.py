@@ -44,7 +44,7 @@ TAHOE_BLUETOOTH = (
 
 MAIN_BUNDLES = {
     'Lilu.kext': ('as.vit9696.Lilu', '1.7.3'),
-    'AMFIPass.kext': ('com.dhinakg.AMFIPass', '1.4.1'),
+    'NMTrust.kext': ('com.nullarc.NMTrust', '1.0.0'),
     'VirtualSMC.kext': ('as.vit9696.VirtualSMC', '1.3.9'),
     'PhxBringup.kext': ('org.drip.PhxBringup', '1.0.0'),
     'PhxCPPC.kext': ('org.drip.PhxCPPC', '1.0.2'),
@@ -203,6 +203,11 @@ def validate_main_baseline(main, oc):
     assert args.count('-btleadv') == 1, 'BTLEAdvFixup boot-arg must be present exactly once'
     for argument in ('alcid=11', 'phx780m=1', 'phx_uma_vram=2'):
         assert argument in args, argument
+    require_enabled(entries, 'NMTrust.kext')
+    require_disabled(entries, 'AMFIPass.kext')
+    assert active.index('Lilu.kext') < active.index('NMTrust.kext'), 'NMTrust must load after Lilu'
+    for forbidden in ('amfi=0x80', 'amfi_get_out_of_my_way=0x1', 'amfi_get_out_of_my_way=1', '-amfipassbeta'):
+        assert forbidden not in args, f'AMFI bypass boot-arg must be absent under NMTrust: {forbidden}'
 
     properties = main['DeviceProperties']['Add']
     gpu = properties['PciRoot(0x0)/Pci(0x8,0x1)/Pci(0x0,0x0)']
