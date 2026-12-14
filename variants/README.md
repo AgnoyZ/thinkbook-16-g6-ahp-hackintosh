@@ -11,6 +11,7 @@
 | touchpad-polling | 增加 I2C 驱动和轮询参数，无 TPDF ACPI 补丁 | 触控板尚不能移动，是修复前对照 |
 | ax210-tahoe | 2026-11-04 历史配置：当时主 EFI 仅启用 AirportItlwm-Tahoe，限定 Darwin 25.x | 历史 Wi-Fi 单项对照；当前主 EFI 已直接启用 Wi-Fi，见 AX210-WIFI |
 | ax210-bluetooth-official | 2026-11-04 历史配置：当时主 EFI 切换并启用官方 Intel 2.4.0 + BlueToolFixup 2.7.2，限定 Darwin 25.x | 历史蓝牙单项对照；当前主 EFI 使用 Tahoe 2.5.3 栈，此目录保留为官方 2.4.0 回退参考，见 AX210-BLUETOOTH |
+| forbiddenitlwm-tahoe | 2026-12-14 Stage 1 实验：ForbiddenItlwm 0.7.0-beta.4 + BTLEAdvFixup 0.9.13，禁用 AirportItlwm-Tahoe 与 IntelBTPatcher-Tahoe，限定 Darwin 25.x | 未实机；仅离线校验通过，AWDL/AirDrop 待测。以 live 现网为基线，见各目录 README |
 | 主 `EFI/OC/config.plist` | 2026-12-02 本机现网 macOS Tahoe 26.7.2 + Radeon 780M NullArc 基线 | 已实机运行；仓库副本已脱敏，部署前必须填写自己的 SMBIOS |
 
 `ax210-tahoe` 与 `ax210-bluetooth-official` 是 2026-11-04 的单项对照配置，不是当前主配置的替代品。当前主 EFI 已同时启用 Wi-Fi 与蓝牙；若要使用这两个历史配置，应按各自 README 恢复到独立的个人副本，不要把历史配置覆盖到当前工作 EFI。

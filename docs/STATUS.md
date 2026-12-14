@@ -1,5 +1,11 @@
 # 测试记录
 
+## 2026-12-14：Item #59 Stage 1（ForbiddenItlwm 离线准备，未实机）
+- 目标：评估以 `ForbiddenItlwm 0.7.0-beta.4` + `BTLEAdvFixup 0.9.13` 替换 `AirportItlwm-Tahoe` + `IntelBTPatcher-Tahoe`，启用 AWDL/AirDrop。
+- 已完成：官方只读兼容检查（AX210 / macOS 26.7.2 `25G332`，无 WARN/FAIL）；`v0.7.0-beta.4` 资产 SHA-256 与结构核验；live 内盘 ESP（`disk0s1`）只读备份（389 文件）后立即卸载；以 live 为基线生成目标配置并完成 `plutil`/`plistlib`/匹配 OpenCore 1.0.8 DEBUG `ocvalidate` 离线校验；新增脱敏变体 `variants/forbiddenitlwm-tahoe`。
+- 边界：本阶段未写入内盘 ESP、未改 `/Library/Extensions`/AuxKC/NVRAM、未重启、未推送远端。主 `EFI/OC/config.plist` 未改；live 的 `PhxBringup` 等漂移项保持原样。
+- 结论：兼容与离线校验通过，可进入 Stage 2；AWDL/AirDrop、联网、配对与睡眠唤醒尚未实机验证。
+
 ## 2026-10-30：已确认的进展
 1. 启用 USBToolBox / UTBDefault 后仍不能进入 Recovery，不能把启动最后一行直接当根因。
 2. 核对真实 EC 路径后加入 SSDT-EC-ThinkBook；用户确认可以进入 Recovery。
