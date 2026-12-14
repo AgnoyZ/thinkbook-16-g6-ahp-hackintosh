@@ -105,3 +105,8 @@ revpatch=cpuname,sbvmm ipc_control_port_options=0 amfi=0x80 amfi_get_out_of_my_w
 - `ExtendBTFeatureFlags = True`；`bluetoothExternalDongleFailed` 为 1 个零字节，`bluetoothInternalControllerInfo` 为 14 个零字节。
 
 2026-11-04 的 `variants/ax210-tahoe/` 与 `variants/ax210-bluetooth-official/` 是历史单项对照配置，不再是主配置状态；来源、哈希与边界见 [AX210-WIFI.md](AX210-WIFI.md) 和 [AX210-BLUETOOTH.md](AX210-BLUETOOTH.md)。
+
+### Code Signing & Security
+
+- `NMTrust.kext` 1.0.0 (Lilu plugin): per-CDHash + root-only `PhxGPU`/`GPUBundles` allow-list preserving macOS AMFI Library Validation without `AMFIPass` or `amfi_get_out_of_my_way=0x1`.
+- `PhxBringup.kext` 1.0.0 (`D5FDA1EF`, `kKextBuild=36`): hardened v2 AMD Radeon 780M driver (CSPRNG cookie, overflow-safe MM quotas, VCN 4.0.2).
