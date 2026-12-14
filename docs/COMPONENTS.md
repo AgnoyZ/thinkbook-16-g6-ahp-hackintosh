@@ -1,6 +1,6 @@
 # 组件清单
 
-本表对应 2026-12-02 本机现网运行的 macOS Tahoe 26.7.2（`25G332`）/ Darwin 25.6.0 EFI，也就是仓库当前 `EFI/OC/config.plist`。版本与 Bundle ID 读取自各 bundle 的 `Contents/Info.plist`；状态、`Arch`、`MinKernel`、`MaxKernel` 读取自 `Kernel/Add`。
+本表对应 2026-12-14 本机现网运行的 macOS Tahoe 26.7.2（`25G332`）/ Darwin 25.6.0 EFI（ForbiddenItlwm + BTLEAdvFixup 基线），也就是仓库当前 `EFI/OC/config.plist`。版本与 Bundle ID 读取自各 bundle 的 `Contents/Info.plist`；状态、`Arch`、`MinKernel`、`MaxKernel` 读取自 `Kernel/Add`。
 
 `—` 表示该条目在配置中留空，或该 bundle 未随当前 EFI 提供。旧 Broadcom/Realtek/Android 网络条目仍以禁用形式保留在配置中，但对应目录已不在现网 EFI；它们不会加载。
 
@@ -45,10 +45,12 @@
 | `RtWlanU1827.kext` | — | — | 禁用 | Any | — | — |
 | `USBPorts.kext` | com.Headsoft.USBPorts | 1.0 | 禁用 | Any | — | — |
 | `RealtekRTL8111.kext` | com.insanelymac.RealtekRTL8111 | 3.0.4 | 启用 | x86_64 | — | — |
-| `AirportItlwm-Tahoe.kext` | com.zxystd.AirportItlwm | 2.4.0 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
+| `AirportItlwm-Tahoe.kext` | com.zxystd.AirportItlwm | 2.4.0 | 禁用 | x86_64 | 25.0.0 | 25.99.99 |
 | `IntelBluetoothFirmware-Tahoe.kext` | com.zxystd.IntelBluetoothFirmware | 2.5.3 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
-| `IntelBTPatcher-Tahoe.kext` | com.zxystd.IntelBTPatcher | 2.5.3 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
+| `IntelBTPatcher-Tahoe.kext` | com.zxystd.IntelBTPatcher | 2.5.3 | 禁用 | x86_64 | 25.0.0 | 25.99.99 |
 | `BlueToolFixup-Tahoe.kext` | as.acidanthera.BlueToolFixup | 2.7.2 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
+| `BTLEAdvFixup.kext` | com.retropineaple.BTLEAdvFixup | 0.9.13 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
+| `ForbiddenItlwm.kext` | com.retropineaple.ForbiddenItlwm | 0.7.0 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
 | `ItlXhciKick.kext` | com.itlmt7925.xhcikick | 0.1.0 | 启用 | x86_64 | 21.0.0 | — |
 | `ThinkBookPanelEDID.kext` | org.local.ThinkBookPanelEDID | 1.0.0 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
 

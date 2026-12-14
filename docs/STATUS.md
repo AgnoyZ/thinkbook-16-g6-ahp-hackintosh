@@ -1,5 +1,24 @@
 # 测试记录
 
+## 2026-12-14：Item #59 Stage 2B/2C 实机双满血验收 + Stage 3 仓库同步（已结单）
+- 结论：机主实机验收满意，确认**保持当前 ForbiddenItlwm 配置**，并将其同步为仓库脱敏主基线。
+- 实机验收（macOS 26.7.2 `25G332`，AX210 `0x2725`）：
+  - Wi-Fi：`ForbiddenItlwm 0.7.0-beta.4` + `BTLEAdvFixup 0.9.13` 加载，`AirportItlwm`/`IntelBTPatcher` 已禁用未加载；`en1` 5 GHz 160 MHz ch36 连通，`awdl0` UP/RUNNING。
+  - 蓝牙：`BTLEAdvFixup` 的 advertising / scanning / randomAddress / extendedConnection **4/4** `bluetoothd` pattern 均恰好一次匹配并 patch；零本 boot panic。
+  - AirDrop：Listener 工作在 **ch149 @ 80 MHz 极速模式**（`country learned: Yes`、`fallbacks=0`、`firmware faults=0`），`check_compat.sh` 第 1–7 项全绿。
+  - GPU：780M 零拷贝 `zc_faults=0`/`uma_vram_faults=0`/`hang_kills=0`/`soft_resets=0`，`M2 REARM OK`（`phxfb-boot=1`），未见故障。
+- 仓库变更：脱敏主 `EFI/OC/config.plist` 应用最小集合——禁用 `AirportItlwm-Tahoe` 与 `IntelBTPatcher-Tahoe`；在 `Lilu → IntelBluetoothFirmware-Tahoe → BlueToolFixup-Tahoe` 之后启用 `BTLEAdvFixup`、`ForbiddenItlwm`（`x86_64`，Darwin `25.0.0–25.99.99`）；`boot-args` 末尾追加一次 `-btleadv`（原有参数全部保留）。`tools/validate_repository.py` 的 live 基线断言同步更新到本配置。
+- 运维提示：
+  - **升级 macOS 前先临时移除 `-btleadv`**，确认新系统栈与 `BTLEAdvFixup` 兼容后再恢复。
+  - 任何 `boot-args` 改动都必须同步更新 `phx-v2` 密封摘要（`startup-config.{m2,trial}.json` 的 `boot_args_sha256`），否则 `phx_v2_startup.py` 会以 `hidpi-contract-digest-mismatch` 拒绝启动配置。
+- 边界：本次仅改仓库脱敏配置/文档/校验脚本，未写入内盘 ESP、未改 `/Library/Extensions`/AuxKC/NVRAM、未重启。
+
+## 2026-12-14：Item #59 Stage 1（ForbiddenItlwm 离线准备，未实机）
+- 目标：评估以 `ForbiddenItlwm 0.7.0-beta.4` + `BTLEAdvFixup 0.9.13` 替换 `AirportItlwm-Tahoe` + `IntelBTPatcher-Tahoe`，启用 AWDL/AirDrop。
+- 已完成：官方只读兼容检查（AX210 / macOS 26.7.2 `25G332`，无 WARN/FAIL）；`v0.7.0-beta.4` 资产 SHA-256 与结构核验；live 内盘 ESP（`disk0s1`）只读备份（389 文件）后立即卸载；以 live 为基线生成目标配置并完成 `plutil`/`plistlib`/匹配 OpenCore 1.0.8 DEBUG `ocvalidate` 离线校验；新增脱敏变体 `variants/forbiddenitlwm-tahoe`。
+- 边界：本阶段未写入内盘 ESP、未改 `/Library/Extensions`/AuxKC/NVRAM、未重启、未推送远端。主 `EFI/OC/config.plist` 未改；live 的 `PhxBringup` 等漂移项保持原样。
+- 结论：兼容与离线校验通过，可进入 Stage 2；AWDL/AirDrop、联网、配对与睡眠唤醒尚未实机验证。
+
 ## 2026-10-30：已确认的进展
 1. 启用 USBToolBox / UTBDefault 后仍不能进入 Recovery，不能把启动最后一行直接当根因。
 2. 核对真实 EC 路径后加入 SSDT-EC-ThinkBook；用户确认可以进入 Recovery。
