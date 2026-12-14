@@ -1,5 +1,7 @@
 # Intel AX210 官方蓝牙组件：Tahoe 独立实验
 
+> **当前状态（2026-12-14，Item #59）**：主配置保留 `IntelBluetoothFirmware-Tahoe` + `BlueToolFixup-Tahoe`，但已禁用 `IntelBTPatcher-Tahoe` 并新增 `BTLEAdvFixup.kext`（`-btleadv`）以启用 AirDrop。下文记录的是此前的官方 Tahoe 2.5.3 蓝牙实验过程，作为历史参考仍保留。
+
 ## 2026-12-02：主 EFI 已切换至 Tahoe 2.5.3 并实机验证
 
 2026-12-02 同步的本机现网 EFI 已在主配置 `EFI/OC/config.plist` 中启用 Tahoe 蓝牙栈：

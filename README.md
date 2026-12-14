@@ -30,8 +30,8 @@
 | --- | --- |
 | 内屏显示 | 实机工作：CSO1615 `2560x1600 @ 120.00 Hz`，`1280x800 HiDPI` |
 | Radeon 780M 图形 | 实机工作：Metal 3，4 GB VRAM（High-UMA），零拷贝 framebuffer，PM 活跃 |
-| Wi-Fi | 实机工作：`AirportItlwm-Tahoe.kext` 2.4.0，原生 AirPort，接口 `en1` |
-| 蓝牙 | 实机工作：Intel Tahoe 2.5.3 三件套 + `ExtendBTFeatureFlags=true`，控制器已开启 |
+| Wi-Fi | 实机工作：`ForbiddenItlwm.kext` 0.7.0 + `BTLEAdvFixup.kext` 0.9.13，AWDL/AirDrop（ch149 @ 80 MHz），接口 `en1` |
+| 蓝牙 | 实机工作：IntelBluetoothFirmware 2.5.3 + BlueToolFixup 2.7.2 + BTLEAdvFixup 0.9.13（`IntelBTPatcher` 禁用）+ `ExtendBTFeatureFlags=true` |
 | 以太网 | 实机工作：`RealtekRTL8111.kext`，接口 `en0` |
 | 音频 | 实机工作：Built-in Output、Built-in Microphone、Built-in Line-In |
 | 键盘 / 触控板 | 实机工作：VoodooPS2 2.3.8 + VoodooI2C 2.9.1 + `SSDT-TPDF` 精确补丁 |

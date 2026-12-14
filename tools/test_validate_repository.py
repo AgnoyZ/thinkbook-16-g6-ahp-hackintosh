@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from validate_repository import (
-    AX210_BUNDLE, check_identifiers, check_repository_hygiene, kernel_range,
+    AX210_BUNDLE, FORBIDDEN_WIFI_BUNDLE, check_identifiers, check_repository_hygiene, kernel_range,
     validate, validate_ax210_bundle, validate_ax210_profile,
     validate_bluetooth_bundles, validate_bluetooth_profile, validate_kext_conflicts,
     validate_main_baseline,
@@ -49,7 +49,7 @@ class RepositoryBaselineTests(unittest.TestCase):
 
     def test_main_baseline_rejects_disabled_wifi(self):
         config = deepcopy(self.main)
-        next(e for e in config['Kernel']['Add'] if e['BundlePath'] == AX210_BUNDLE)['Enabled'] = False
+        next(e for e in config['Kernel']['Add'] if e['BundlePath'] == FORBIDDEN_WIFI_BUNDLE)['Enabled'] = False
         with self.assertRaises(AssertionError):
             validate_main_baseline(config, self.oc)
 

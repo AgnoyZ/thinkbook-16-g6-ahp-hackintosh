@@ -1,5 +1,7 @@
 # Intel AX210 Wi-Fi：Tahoe 实验配置
 
+> **当前状态（2026-12-14，Item #59）**：主配置已改用 `ForbiddenItlwm 0.7.0` + `BTLEAdvFixup 0.9.13` 提供 Wi-Fi/AWDL/AirDrop，`AirportItlwm-Tahoe` 已禁用。下文记录的是此前的 AX210 Wi-Fi 实验过程，作为历史参考仍保留。
+
 ## 2026-12-02：主 EFI 已启用并实机验证
 
 2026-12-02 同步的本机现网 EFI 已在主配置 `EFI/OC/config.plist` 中启用 `AirportItlwm-Tahoe.kext` 2.4.0（`com.zxystd.AirportItlwm`，`Arch=x86_64`，`MinKernel=25.0.0`、`MaxKernel=25.99.99`，`ExecutablePath=Contents/MacOS/AirportItlwm`）。本机 macOS Tahoe 26.7.2（`25G332` / Darwin 25.6.0）实机运行中，原生 AirPort Wi-Fi 已工作，接口为 `en1`；蓝牙同时在主配置中启用。

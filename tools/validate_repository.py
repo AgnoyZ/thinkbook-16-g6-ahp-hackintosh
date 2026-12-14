@@ -15,6 +15,8 @@ TAHOE_RANGE = ('25.0.0', '25.99.99')
 NVRAM_GUID = '7C436110-AB2A-4BBB-A880-FE41995C9F82'
 
 AX210_BUNDLE = 'AirportItlwm-Tahoe.kext'
+FORBIDDEN_WIFI_BUNDLE = 'ForbiddenItlwm.kext'
+BTLE_FIXUP_BUNDLE = 'BTLEAdvFixup.kext'
 AX210_HASHES = {
     'Contents/Info.plist': '7c40b4f5357b2285ddba9d2f650d639aed13fbb2b046fb3746be98ebaf258770',
     'Contents/MacOS/AirportItlwm': '34e757cd087673e341f070a7af801db947d8607269b2862f5933bbf81836b06c',
@@ -65,10 +67,10 @@ MAIN_BUNDLES = {
     'RealtekRTL8111.kext': ('com.insanelymac.RealtekRTL8111', '3.0.4'),
     'ItlXhciKick.kext': ('com.itlmt7925.xhcikick', '0.1.0'),
     'ThinkBookPanelEDID.kext': ('org.local.ThinkBookPanelEDID', '1.0.0'),
-    AX210_BUNDLE: ('com.zxystd.AirportItlwm', '2.4.0'),
     'IntelBluetoothFirmware-Tahoe.kext': ('com.zxystd.IntelBluetoothFirmware', '2.5.3'),
-    'IntelBTPatcher-Tahoe.kext': ('com.zxystd.IntelBTPatcher', '2.5.3'),
     'BlueToolFixup-Tahoe.kext': ('as.acidanthera.BlueToolFixup', '2.7.2'),
+    BTLE_FIXUP_BUNDLE: ('com.retropineaple.BTLEAdvFixup', '0.9.13'),
+    FORBIDDEN_WIFI_BUNDLE: ('com.retropineaple.ForbiddenItlwm', '0.7.0'),
 }
 
 MAIN_TAHOE_RANGES = {
@@ -80,6 +82,8 @@ MAIN_TAHOE_RANGES = {
     'IntelBluetoothFirmware-Tahoe.kext': TAHOE_RANGE,
     'IntelBTPatcher-Tahoe.kext': TAHOE_RANGE,
     'BlueToolFixup-Tahoe.kext': TAHOE_RANGE,
+    BTLE_FIXUP_BUNDLE: TAHOE_RANGE,
+    FORBIDDEN_WIFI_BUNDLE: TAHOE_RANGE,
 }
 
 MAIN_ACPI = {
@@ -128,18 +132,31 @@ def validate_main_baseline(main, oc):
     entries = kernel_entries(main)
     active = [entry['BundlePath'] for entry in main['Kernel']['Add'] if entry['Enabled']]
 
-    wifi = require_enabled(entries, AX210_BUNDLE)
+    # 2026-12-14 Stage 3 verified live baseline: ForbiddenItlwm + BTLEAdvFixup
+    # replace AirportItlwm-Tahoe and IntelBTPatcher-Tahoe to enable AWDL/AirDrop.
+    old_wifi = require_disabled(entries, AX210_BUNDLE)
+    assert old_wifi['Arch'] == 'x86_64'
+    assert_tahoe_range(old_wifi)
+
+    wifi = require_enabled(entries, FORBIDDEN_WIFI_BUNDLE)
     assert wifi['Arch'] == 'x86_64'
     assert_tahoe_range(wifi)
     assert wifi['PlistPath'] == 'Contents/Info.plist'
-    assert wifi['ExecutablePath'] == 'Contents/MacOS/AirportItlwm'
+    assert wifi['ExecutablePath'] == 'Contents/MacOS/ForbiddenItlwm'
 
-    for name in TAHOE_BLUETOOTH:
+    for name in ('IntelBluetoothFirmware-Tahoe.kext', 'BlueToolFixup-Tahoe.kext', BTLE_FIXUP_BUNDLE):
         entry = require_enabled(entries, name)
         assert entry['Arch'] == 'x86_64'
         assert_tahoe_range(entry)
-    order = [active.index(name) for name in ('Lilu.kext',) + TAHOE_BLUETOOTH]
-    assert order == sorted(order), 'Bluetooth load order: Lilu, firmware, patcher, BlueToolFixup'
+    patcher = require_disabled(entries, 'IntelBTPatcher-Tahoe.kext')
+    assert patcher['Arch'] == 'x86_64'
+    assert_tahoe_range(patcher)
+    order_names = (
+        'Lilu.kext', 'IntelBluetoothFirmware-Tahoe.kext', 'BlueToolFixup-Tahoe.kext',
+        BTLE_FIXUP_BUNDLE, FORBIDDEN_WIFI_BUNDLE,
+    )
+    order = [active.index(name) for name in order_names]
+    assert order == sorted(order), 'Kext load order: Lilu, firmware, BlueToolFixup, BTLEAdvFixup, ForbiddenItlwm'
     assert main['Kernel']['Quirks']['ExtendBTFeatureFlags'] is True
     nvram = main['NVRAM']['Add'][NVRAM_GUID]
     assert nvram['bluetoothExternalDongleFailed'] == b'\0'
@@ -183,6 +200,7 @@ def validate_main_baseline(main, oc):
 
     args = main['NVRAM']['Add'][NVRAM_GUID]['boot-args'].split()
     assert args.count('-vi2c-force-polling') == 1
+    assert args.count('-btleadv') == 1, 'BTLEAdvFixup boot-arg must be present exactly once'
     for argument in ('alcid=11', 'phx780m=1', 'phx_uma_vram=2'):
         assert argument in args, argument
 
