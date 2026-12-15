@@ -8,7 +8,9 @@
 - 编译与字节校验：`iasl 20200925` 编译 **0 Errors / 0 Warnings / 0 Remarks / 0 Optimizations**，AML 674 字节、`DYTCFNQ`、校验和为 0；反汇编往返与源等价。两条 Find 模式在全部 44 张固件 AML 中均仅命中 `SSDT-1.aml` 1 次（`DINI @0x250e`, flags `0x08` Serialized；`_Q3E @0xc34d`, flags `0x00`），且只有方法名字节不同。
 - 配置：`ACPI/Add` 追加 `SSDT-DYTC-FnQ.aml`；`ACPI/Patch` 追加两条 `TableSignature=SSDT`、`OemTableId=CB-01   `、`TableLength=50186`、`Count=1` 的精确重命名（`DINI→XINI`、`_Q3E→XQ3E`）。`boot-args` SHA-256 仍为 `beb01e5f…22b9`，SMBIOS/`ROM` 仍为空。
 - 离线校验：`plutil -lint` OK；OpenCore 1.0.8 `ocvalidate` `No issues found`（exit 0）；`tools/validate_repository.py` 全项通过（新增 `dytc_fnq_thermal_bridge_valid`）；`tools/` 回归 35 项通过。
-- 边界：未重启、未推送、未创建 PR；`disk0s1` 部署与回滚脚本状态见提交说明。50W/65W/22W 实际功耗、Fn+Q 档位与 DSDT `_INI` 执行顺序仍待实机重启验证。
+- 实机 ESP 部署（2026-12-15 16:40，`disk0s1`）：完整备份到 `/private/var/db/nullarc-dytc-fnq-20261215/`（`config.plist.orig`、`ACPI.orig/` 全部 10 个文件、SHA-256 清单），写入 `SSDT-DYTC-FnQ.aml`（SHA-256 `fc5959ea…110e3`）并在 live `config.plist` 追加 1 条 `ACPI/Add` 与 2 条 SSDT patch（部署后 SHA-256 `70b8807b…2ece6`）。部署后 live 的 `PlatformInfo`（SMBIOS/`ROM`）、`NVRAM`（`boot-args` SHA-256 `beb01e5f…22b9`）、`Kernel`、`DeviceProperties` 均与备份逐项相同；`plutil -lint` OK、OpenCore 1.0.8 `ocvalidate` `No issues found`。
+- 回滚：`/private/var/db/nullarc-dytc-fnq-20261215/rollback-dytc-fnq.sh`（root、`bash -n` 通过）挂载 `disk0s1`、校验 live 配置未被后续改动（`--force` 可跳过）、恢复 `config.plist.orig`、删除 `SSDT-DYTC-FnQ.aml`、`plutil -lint` 后卸载。
+- 边界：部署后已干净卸载 `disk0s1`（`Mounted: No`），未重启、未改 NVRAM、未修改 `/Library/Preferences/local.nullarc.phx-power-tune.conf`、未推送、未创建 PR。50W/65W/22W 实际功耗、Fn+Q 档位与 DSDT `_INI` 执行顺序仍待实机重启验证。
 
 ## 2026-12-15：Wave 3 Boot 1 & Boot 2 实机验收（100% 通过，已同步仓库）
 
