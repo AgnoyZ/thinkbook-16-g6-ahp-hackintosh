@@ -7,10 +7,11 @@ import tempfile
 import unittest
 
 from validate_repository import (
-    AX210_BUNDLE, FORBIDDEN_WIFI_BUNDLE, check_identifiers, check_repository_hygiene, kernel_range,
+    AX210_BUNDLE, FORBIDDEN_WIFI_BUNDLE, SMC_PHX_SENSOR_BUNDLE, WAVE3_BOOT_ARGS, WAVE3_CSR_ACTIVE_CONFIG,
+    check_identifiers, check_repository_hygiene, kernel_range,
     validate, validate_ax210_bundle, validate_ax210_profile,
     validate_bluetooth_bundles, validate_bluetooth_profile, validate_card_reader_bundles,
-    validate_kext_conflicts, validate_main_baseline,
+    validate_kext_conflicts, validate_main_baseline, validate_phx_sensor_bundles,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -102,6 +103,43 @@ class RepositoryBaselineTests(unittest.TestCase):
             (oc / 'Kexts/RealtekCardReaderFriend.kext/Contents/MacOS/RealtekCardReaderFriend').write_bytes(b'x')
             with self.assertRaisesRegex(AssertionError, 'release hash mismatch'):
                 validate_card_reader_bundles(oc)
+
+    def test_main_baseline_rejects_phxdebug(self):
+        config = deepcopy(self.main)
+        nvram = config['NVRAM']['Add']['7C436110-AB2A-4BBB-A880-FE41995C9F82']
+        nvram['boot-args'] = WAVE3_BOOT_ARGS.replace(' -vi2c-force-polling', ' -vi2c-force-polling phxdebug=1')
+        with self.assertRaises(AssertionError):
+            validate_main_baseline(config, self.oc)
+
+    def test_main_baseline_rejects_broad_sip(self):
+        config = deepcopy(self.main)
+        config['NVRAM']['Add']['7C436110-AB2A-4BBB-A880-FE41995C9F82']['csr-active-config'] = b'\x7f\x08\x00\x00'
+        with self.assertRaises(AssertionError):
+            validate_main_baseline(config, self.oc)
+        config = deepcopy(self.main)
+        config['NVRAM']['Add']['7C436110-AB2A-4BBB-A880-FE41995C9F82']['csr-active-config'] = WAVE3_CSR_ACTIVE_CONFIG
+        config['NVRAM']['Delete']['7C436110-AB2A-4BBB-A880-FE41995C9F82'].remove('csr-active-config')
+        with self.assertRaisesRegex(AssertionError, 'NVRAM Delete'):
+            validate_main_baseline(config, self.oc)
+
+    def test_main_baseline_rejects_misordered_sensor(self):
+        config = deepcopy(self.main)
+        entries = config['Kernel']['Add']
+        index = next(i for i, e in enumerate(entries) if e['BundlePath'] == SMC_PHX_SENSOR_BUNDLE)
+        entries.append(entries.pop(index))
+        with self.assertRaisesRegex(AssertionError, 'SMCPhxSensor must load after VirtualSMC'):
+            validate_main_baseline(config, self.oc)
+
+    def test_phx_sensor_bundles_are_pinned(self):
+        validate_phx_sensor_bundles(self.oc)
+        with tempfile.TemporaryDirectory() as directory:
+            oc = Path(directory)
+            shutil.copytree(self.oc / 'Kexts' / SMC_PHX_SENSOR_BUNDLE, oc / 'Kexts' / SMC_PHX_SENSOR_BUNDLE)
+            shutil.copytree(self.oc / 'Kexts/PhxBringup.kext', oc / 'Kexts/PhxBringup.kext')
+            validate_phx_sensor_bundles(oc)
+            (oc / 'Kexts' / SMC_PHX_SENSOR_BUNDLE / 'Contents/MacOS/SMCPhxSensor').write_bytes(b'x')
+            with self.assertRaisesRegex(AssertionError, 'SMCPhxSensor live-verified hash mismatch'):
+                validate_phx_sensor_bundles(oc)
 
 
 class RepositoryHygieneTests(unittest.TestCase):

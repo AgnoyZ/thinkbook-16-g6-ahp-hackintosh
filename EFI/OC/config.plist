@@ -411,6 +411,24 @@
 				<key>Arch</key>
 				<string>x86_64</string>
 				<key>BundlePath</key>
+				<string>SMCPhxSensor.kext</string>
+				<key>Comment</key>
+				<string>Read-only AMD Zen 4 temperature/power sensor plugin for VirtualSMC</string>
+				<key>Enabled</key>
+				<true/>
+				<key>ExecutablePath</key>
+				<string>Contents/MacOS/SMCPhxSensor</string>
+				<key>MaxKernel</key>
+				<string></string>
+				<key>MinKernel</key>
+				<string></string>
+				<key>PlistPath</key>
+				<string>Contents/Info.plist</string>
+			</dict>
+			<dict>
+				<key>Arch</key>
+				<string>x86_64</string>
+				<key>BundlePath</key>
 				<string>PhxBringup.kext</string>
 				<key>Comment</key>
 				<string>nullarc v2 PhxBringup 1.0.0 (kKextBuild=36, hardened MM/CSPRNG/VCN 4.0.2, Item #48)</string>
@@ -2080,10 +2098,10 @@
 				AAAAAAAAAAAAAAAAAAA=
 				</data>
 				<key>boot-args</key>
-				<string>revpatch=cpuname,sbvmm ipc_control_port_options=0 -vi2c-force-polling phxdebug=1 alcid=11 phx780m=1 phx_uma_vram=2 -btleadv</string>
+				<string>revpatch=cpuname,sbvmm ipc_control_port_options=0 -vi2c-force-polling alcid=11 phx780m=1 phx_uma_vram=2 -btleadv</string>
 				<key>csr-active-config</key>
 				<data>
-				fwgAAA==
+				AwgAAA==
 				</data>
 				<key>prev-lang:kbd</key>
 				<data>

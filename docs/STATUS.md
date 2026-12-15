@@ -1,5 +1,18 @@
 # 测试记录
 
+## 2026-12-15：Wave 3 Boot 1 & Boot 2 实机验收（100% 通过，已同步仓库）
+
+- 目标：把 2026-12-15 的 Wave 3 Boot 1/Boot 2 实机验证状态同步进仓库：更新 `PhxBringup`/`SMCPhxSensor` 二进制、去掉 `phxdebug=1`、收窄 SIP、记录 7 个 SMC 键与读卡器实机结果。
+- 实机环境：ThinkBook 16 G6+ AHP（`21LG`），macOS Tahoe 26.7.2（`25G332`）/ Darwin 25.6.0，OpenCore 1.0.8 RELEASE。
+- Boot 1（2026-12-15 14:20）：`PhxBringup.kext` v2（UUID `5EB3B80F-23ED-30E9-8E49-16A7509C5C12`，SHA-256 `5d56d730…a288bd`，`kKextBuild=36`）；`SMCPhxSensor` 首版（`78560B90`）未通过完整键验证，Boot 2 前替换。
+- Boot 2（2026-12-15 15:08，commit `bfbd945`）：`SMCPhxSensor.kext` 新二进制 UUID `F5883FC8-C8EC-348E-B2BC-789231283CB6`、SHA-256 `ce02f263…e11bb`、`wrmsr` 计数 0、`codesign --verify --deep --strict` PASS；`PhxBringup` 仍为 `5EB3B80F`/build 36。
+- `boot-args`：移除 `phxdebug=1`，最终字符串 `revpatch=cpuname,sbvmm ipc_control_port_options=0 -vi2c-force-polling alcid=11 phx780m=1 phx_uma_vram=2 -btleadv`，SHA-256 `beb01e5f…22b9`。
+- SIP：`csr-active-config = 03080000`（`0x803`），`NVRAM Protections` 保持启用；Boot 2 实机验证 PASS。
+- 实机结果：零故障，`phxfb-boot=1`，WindowServer 正常运行，故障计数 `uma_vram/hang_kills/soft_resets/pm_errors = 0 0 0 0`；SMCPhxSensor 的 `TC0D`/`TC0E`/`TC0F`/`TC0P`/`PCPC`/`PCPT`/`PSTR` 共 7 键全部在线；RTS522A SD 读卡器可用。
+- 离线校验：`plutil -lint` OK；OpenCore 1.0.8 `ocvalidate` `No issues found`（exit 0）；`tools/validate_repository.py` 全项通过；`tools/` 回归 32 项、`tests/test_stage_efi_deploy.py` 全部通过；仓库 `MLB`/`SystemSerialNumber`/`SystemUUID` 为空、`ROM` 为空字节。
+- 仓库变更：替换 `EFI/OC/Kexts/{PhxBringup,SMCPhxSensor}.kext`；`config.plist` 去掉 `phxdebug=1`、`csr-active-config` 改 `03080000`、`Kernel/Add` 在 `VirtualSMC` 之后插入 `SMCPhxSensor`；同步更新 `README.md`、`docs/{COMPONENTS,STATUS,GPU-SUPPORT}.md` 与校验/回归测试。
+- 边界：仅读取 `disk0s1`（只读挂载后已立即卸载，`Mounted: No`），未写内盘 EFI、未改 NVRAM/AuxKC、未重启；本次只提交本地分支，推送与 PR #6 由协调者处理。
+
 ## 2026-12-15：Item #84 Stage 1（OpenCore 1.0.8 RELEASE + 清理 + RTS522A 读卡器，离线）
 - 目标：把仓库 EFI 升级为 OpenCore 1.0.8 RELEASE、关闭调试日志、清除禁用/未引用组件、加入 RTS522A 读卡器驱动，并准备 Stage 2 安全部署脚本；本阶段完全离线。
 - OpenCore：下载官方 `OpenCore-1.0.8-RELEASE.zip`（`gh release download 1.0.8 -R acidanthera/OpenCorePkg`），只替换 `EFI/BOOT/BOOTx64.efi`、`EFI/OC/OpenCore.efi`、`EFI/OC/Drivers/{OpenRuntime,OpenCanopy,ResetNvramEntry}.efi`；`HfsPlus.efi` 与 `EFI/OC/Resources/` 保持不变（`Misc.Audio.AudioSupport=false`，无需 `Resources/Audio`）。RELEASE 二进制不含 DEBUG 断言字符串（DEBUG 版有 2208 条 DEBUG-only 字符串，RELEASE 版为 0），SHA-256 已固定进 `tools/validate_repository.py`。
