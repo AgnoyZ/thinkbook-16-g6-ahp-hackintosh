@@ -61,11 +61,17 @@
 | `SSDT-USBX.aml` | 启用 | 由 ThinkBook ACPI 生成的 USB 供电属性 |
 | `SSDT-EC-ThinkBook.aml` | 启用 | 21LG：在已验证的 `PCI0.LPC0` 下为 Darwin 提供假 EC，保留真实 EC0 |
 | `SSDT-TPDF.aml` | 启用 | 仅 ELAN06FA：Darwin 下绕过 Windows TPOS 条件，保留 TPID 选择器与非 Darwin 原状态 |
+| `SSDT-DYTC-50W.aml` | 启用 | Darwin 专用开机功耗解锁：进入 `DUAP`（AC 50W SPL / 50W sPPT / 65W fPPT）；调用固件原生 `VPC0.DYTC`。实机重启验证 50.00W 持续 SPL、65.4W 突发 fPPT、全核约 4.34 GHz |
 
 ## 启用的 ACPI patch
 
 1. ThinkBook S5 关机修复：在 `_PTS(5)` 中跳过固件 `PWDE=One` 唤醒布置（`Find` 6 字节，`Count=1`，`TableSignature=DSDT`）。
 2. ELAN06FA 精确 33 字节 `TPDF._STA -> XSTA`：`TableSignature=DSDT`、`Count=1`，`Find[2:6] == b'_STA'`、`Replace[2:6] == b'XSTA'`，其余字节一致；必须配合 `SSDT-TPDF.aml`。
+3. DYTC 精确 8 字节 `VPC0.DINI -> XINI`：`TableSignature=SSDT`、`OemTableId=CB-01   `、`TableLength=50186`、`Count=1`，`Find=144f1544494e4908`、`Replace=144f1558494e4908`；仅在 `SSDT-1.aml` 全局命中 1 次（44 张固件 AML 表中）。
+
+第 3 条必须与 `SSDT-DYTC-50W.aml` 同时启用：补丁把固件 `DINI` 改名为 `XINI`（保留原逻辑），SSDT 再提供 Darwin 下的 `DINI` 入口——先调用原 `XINI`，再清除 BIOS MMC 覆盖并执行 `DYTC(0x000FB001)`、`DYTC(0x00105001)`（`ITSM=0x05`，DUAP）。
+
+已退役（Plan A，2026-12-15 实机）：原 `SSDT-DYTC-FnQ.aml` 与第 4 条 `EC0._Q3E -> XQ3E` 精确补丁。实机重启证明开机 50W 解锁生效，但本机 `Fn+Q` 不产生 EC `_Q3E` 查询，`_Q3E` 处理器与对应重命名补丁无法触发，故一并移除，只保留干净的开机 50W 路径。
 
 ## UEFI 驱动与 OpenCore 构建
 

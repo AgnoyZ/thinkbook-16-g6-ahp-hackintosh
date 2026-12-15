@@ -1,5 +1,18 @@
 # 测试记录
 
+## 2026-12-15：Darwin 开机 50W DUAP 解锁（实机重启验证通过，Fn+Q 已按 Plan A 退役）
+
+- 目标：绕过 macOS 无 Lenovo ITS 服务时 BIOS 默认 `ITSM=0x00`（`DUAT`，16" AC SPL 26W）导致的 SMU13 降频（545 MHz / 400 MHz memclk）。
+- 固件契约（`acpi-review/` 44 张 AML 表复核）：`\_SB.PCI0._INI` 调用 `^LPC0.EC0.VPC0.DINI()`；Lenovo SSDT `CB-01   ` 的 `DINI` 依据 `ITSM` 初始化，`DYTC` 为原生 v5 处理入口（`0x000FB001` 清 MMC `0x0800`；`0x00105001` → `ITSM=0x05` DUAP 50W；`0x0012B001` → `DUPF` 65W；`0x0013B001` → `DUBT` 22W）。
+- **实机重启结果（macOS Tahoe 26.7.2 / Darwin 25.6.0）：开机 50W 解锁成功——持续 SPL 50.00W、突发 fPPT 65.4W、全核约 4.34 GHz（`pst=0`），0 ACPI/GPU 故障。** `Fn+Q` 在本机不产生 EC `_Q3E` 查询，因此 `_Q3E` 处理器与 `_Q3E→XQ3E` 重命名补丁从未触发。
+- Plan A（机主批准）：退役 `SSDT-DYTC-FnQ.aml` 与其 `_Q3E` 方法、移除 `EC0._Q3E -> XQ3E` 精确补丁，只保留干净的开机 50W 路径。新表 `EFI/OC/ACPI/SSDT-DYTC-50W.dsl`/`.aml`（OEM Table `TB21`/`DYTC50W`）：仅在 `Scope (\_SB.PCI0.LPC0.EC0.VPC0)` 下提供 `DINI`，先调用改名后的 `XINI`，Darwin 下再执行 `DYTC(0x000FB001)` + `DYTC(0x00105001)`。
+- 编译与字节校验：`iasl 20200925` 编译 **0 Errors / 0 Warnings / 0 Remarks / 0 Optimizations**，AML 355 字节、`DYTC50W`、校验和为 0；反汇编往返与源等价。保留的 `DINI→XINI` Find 模式在全部 44 张固件 AML 中仅命中 `SSDT-1.aml` 1 次（`@0x250e`, flags `0x08` Serialized），且只有方法名字节不同。
+- 配置：`ACPI/Add` 指向 `SSDT-DYTC-50W.aml`；`ACPI/Patch` 保留两条 DSDT patch 与唯一一条 `TableSignature=SSDT`、`OemTableId=CB-01   `、`TableLength=50186`、`Count=1` 的 `DINI→XINI` 重命名。`boot-args` SHA-256 仍为 `beb01e5f…22b9`，SMBIOS/`ROM` 仍为空。
+- 离线校验：`plutil -lint` OK；OpenCore 1.0.8 `ocvalidate` `No issues found`（exit 0）；`tools/validate_repository.py` 全项通过（`dytc_50w_boot_unlock_valid`）；`tools/` 回归 36 项通过。
+- 实机 ESP 同步（2026-12-15，`disk0s1`，无重启）：备份沿用 `/private/var/db/nullarc-dytc-fnq-20261215/`（新增 `planA-pre/` 快照：同步前 live `config.plist` 与整个 `ACPI/` 目录），用 `SSDT-DYTC-50W.aml`（SHA-256 `820a095a…dcec70`）替换 `SSDT-DYTC-FnQ.aml`，live `config.plist` 移除 `_Q3E→XQ3E` 补丁并把 `ACPI/Add` 指向新表（同步后 SHA-256 `5ee09ef5…315042`）。live `PlatformInfo`（SMBIOS/6 字节 `ROM`）、`NVRAM`（`boot-args` SHA-256 `beb01e5f…22b9`）、`Kernel`、`DeviceProperties` 均与备份逐项相同，`plutil -lint` 与 `ocvalidate` 通过。
+- 回滚：`/private/var/db/nullarc-dytc-fnq-20261215/rollback-dytc-fnq.sh`（root、`bash -n` 通过）挂载 `disk0s1`、校验 live 配置仍等于 `config.plist.deployed` 或 `config.plist.planA`（`--force` 可跳过）、恢复 `config.plist.orig`、删除 `SSDT-DYTC-FnQ.aml` 与 `SSDT-DYTC-50W.aml`、`plutil -lint` 后卸载。
+- 边界：`disk0s1` 同步后已干净卸载（`Mounted: No`），未重启、未改 NVRAM、未修改 `/Library/Preferences/local.nullarc.phx-power-tune.conf`。`Fn+Q` 三档循环在本机型不可用（无 EC `_Q3E` 查询）。
+
 ## 2026-12-15：Wave 3 Boot 1 & Boot 2 实机验收（100% 通过，已同步仓库）
 
 - 目标：把 2026-12-15 的 Wave 3 Boot 1/Boot 2 实机验证状态同步进仓库：更新 `PhxBringup`/`SMCPhxSensor` 二进制、去掉 `phxdebug=1`、收窄 SIP、记录 7 个 SMC 键与读卡器实机结果。

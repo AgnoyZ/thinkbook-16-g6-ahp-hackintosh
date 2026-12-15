@@ -46,6 +46,14 @@
 				<key>Path</key>
 				<string>SSDT-TPDF.aml</string>
 			</dict>
+			<dict>
+				<key>Comment</key>
+				<string>ThinkBook 16 G6+ AHP: Darwin boot 50W DUAP unlock (live-verified 50.00W SPL / 65.4W fPPT)</string>
+				<key>Enabled</key>
+				<true/>
+				<key>Path</key>
+				<string>SSDT-DYTC-50W.aml</string>
+			</dict>
 		</array>
 		<key>Delete</key>
 		<array/>
@@ -129,6 +137,46 @@
 				<key>TableSignature</key>
 				<data>
 				RFNEVA==
+				</data>
+			</dict>
+			<dict>
+				<key>Base</key>
+				<string></string>
+				<key>BaseSkip</key>
+				<integer>0</integer>
+				<key>Comment</key>
+				<string>ThinkBook DYTC: exact VPC0.DINI to XINI in SSDT CB-01; requires SSDT-DYTC-FnQ.aml</string>
+				<key>Count</key>
+				<integer>1</integer>
+				<key>Enabled</key>
+				<true/>
+				<key>Find</key>
+				<data>
+				FE8VRElOSQg=
+				</data>
+				<key>Limit</key>
+				<integer>0</integer>
+				<key>Mask</key>
+				<data>
+				</data>
+				<key>OemTableId</key>
+				<data>
+				Q0ItMDEgICA=
+				</data>
+				<key>Replace</key>
+				<data>
+				FE8VWElOSQg=
+				</data>
+				<key>ReplaceMask</key>
+				<data>
+				</data>
+				<key>Skip</key>
+				<integer>0</integer>
+				<key>TableLength</key>
+				<integer>50186</integer>
+				<key>TableSignature</key>
+				<data>
+				U1NEVA==
 				</data>
 			</dict>
 		</array>
