@@ -8,22 +8,6 @@
 		<array>
 			<dict>
 				<key>Comment</key>
-				<string>SSDT-Disable_Network_GPP6.aml</string>
-				<key>Enabled</key>
-				<false/>
-				<key>Path</key>
-				<string>SSDT-Disable_Network_GPP6.aml</string>
-			</dict>
-			<dict>
-				<key>Comment</key>
-				<string>Fix CPU definitions for AMD Zen 4 Hawk Point (16 threads PR00-PR15)</string>
-				<key>Enabled</key>
-				<false/>
-				<key>Path</key>
-				<string>SSDT-CPUR.aml</string>
-			</dict>
-			<dict>
-				<key>Comment</key>
 				<string>SSDT-PLUG-ALT.aml generated from ThinkBook ACPI</string>
 				<key>Enabled</key>
 				<true/>
@@ -61,30 +45,6 @@
 				<true/>
 				<key>Path</key>
 				<string>SSDT-TPDF.aml</string>
-			</dict>
-			<dict>
-				<key>Comment</key>
-				<string>nullarc 0.4.0-alpha B-01: \_SB.ALIB(0x0C) USB-C power event returns Zero under Darwin; needs the ALIB to XLIB rename patch below</string>
-				<key>Enabled</key>
-				<false/>
-				<key>Path</key>
-				<string>SSDT-ALIB.aml</string>
-			</dict>
-			<dict>
-				<key>Comment</key>
-				<string>Disabled: firmware already defines _SB.ALIB; ALIBSTUB failed with AE_ALREADY_EXISTS</string>
-				<key>Enabled</key>
-				<false/>
-				<key>Path</key>
-				<string>SSDT-ALIB-TB21.aml</string>
-			</dict>
-			<dict>
-				<key>Comment</key>
-				<string>build34 buffer-copy trial; offline candidate</string>
-				<key>Enabled</key>
-				<true/>
-				<key>Path</key>
-				<string>SSDT-BFCOPY.aml</string>
 			</dict>
 		</array>
 		<key>Delete</key>
@@ -158,85 +118,6 @@
 				<key>Replace</key>
 				<data>
 				FCBYU1RBAKAVe5KVVFBPUwpgk1RQSUQKBgCkCg+hA6QA
-				</data>
-				<key>ReplaceMask</key>
-				<data>
-				</data>
-				<key>Skip</key>
-				<integer>0</integer>
-				<key>TableLength</key>
-				<integer>47947</integer>
-				<key>TableSignature</key>
-				<data>
-				RFNEVA==
-				</data>
-			</dict>
-			<dict>
-				<key>Base</key>
-				<string></string>
-				<key>BaseSkip</key>
-				<integer>0</integer>
-				<key>Comment</key>
-				<string>nullarc B-01: rename ALIB to XLIB in SSDTs so SSDT-ALIB.aml can wrap the APU power-limit packet</string>
-				<key>Count</key>
-				<integer>0</integer>
-				<key>Enabled</key>
-				<false/>
-				<key>Find</key>
-				<data>
-				QUxJQg==
-				</data>
-				<key>Limit</key>
-				<integer>0</integer>
-				<key>Mask</key>
-				<data>
-				</data>
-				<key>OemTableId</key>
-				<data>
-				</data>
-				<key>Replace</key>
-				<data>
-				WExJQg==
-				</data>
-				<key>ReplaceMask</key>
-				<data>
-				</data>
-				<key>Skip</key>
-				<integer>0</integer>
-				<key>TableLength</key>
-				<integer>0</integer>
-				<key>TableSignature</key>
-				<data>
-				U1NEVA==
-				</data>
-			</dict>
-			<dict>
-				<key>Base</key>
-				<string></string>
-				<key>BaseSkip</key>
-				<integer>0</integer>
-				<key>Comment</key>
-				<string>build34 local log-buffer copy trial; exact declaration only</string>
-				<key>Count</key>
-				<integer>1</integer>
-				<key>Enabled</key>
-				<true/>
-				<key>Find</key>
-				<data>
-				FDRNT1ZFCQ==
-				</data>
-				<key>Limit</key>
-				<integer>0</integer>
-				<key>Mask</key>
-				<data>
-				</data>
-				<key>OemTableId</key>
-				<data>
-				Q0ItMDEgICA=
-				</data>
-				<key>Replace</key>
-				<data>
-				FDRYT1ZFCQ==
 				</data>
 				<key>ReplaceMask</key>
 				<data>
@@ -427,16 +308,6 @@
 			<dict>
 				<key>layout-id</key>
 				<integer>11</integer>
-			</dict>
-			<key>PciRoot(0x1)/Pci(0x8,0x1)/Pci(0x0,0x0)</key>
-			<dict>
-				<key>phx-legacy-boot</key>
-				<data>
-				AQAAAAAAAAABAAAAAAAAAAAAAACAAAAAAAAAgAcAAAAA
-				AAAAAQAAAAAAABAAAAAAAAAAAAAAAAAAAPoAAAAAAAEA
-				AAAAAAAAAAAQAQAAAAAAAAAIAAAAAAAAAAQAAAAAAAAA
-				BAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-				</data>
 			</dict>
 			<key>PciRoot(0x1)/Pci(0x8,0x1)/Pci(0x0,0x3)</key>
 			<dict>

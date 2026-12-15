@@ -1,5 +1,18 @@
 # 测试记录
 
+## 2026-12-15：Item #84 Stage 1（OpenCore 1.0.8 RELEASE + 清理 + RTS522A 读卡器，离线）
+- 目标：把仓库 EFI 升级为 OpenCore 1.0.8 RELEASE、关闭调试日志、清除禁用/未引用组件、加入 RTS522A 读卡器驱动，并准备 Stage 2 安全部署脚本；本阶段完全离线。
+- OpenCore：下载官方 `OpenCore-1.0.8-RELEASE.zip`（`gh release download 1.0.8 -R acidanthera/OpenCorePkg`），只替换 `EFI/BOOT/BOOTx64.efi`、`EFI/OC/OpenCore.efi`、`EFI/OC/Drivers/{OpenRuntime,OpenCanopy,ResetNvramEntry}.efi`；`HfsPlus.efi` 与 `EFI/OC/Resources/` 保持不变（`Misc.Audio.AudioSupport=false`，无需 `Resources/Audio`）。RELEASE 二进制不含 DEBUG 断言字符串（DEBUG 版有 2208 条 DEBUG-only 字符串，RELEASE 版为 0），SHA-256 已固定进 `tools/validate_repository.py`。
+- 调试日志：`Misc.Debug.Target 65 → 0`、`AppleDebug true → false`、`ApplePanic true → false`；`DisableWatchDog=false`、`DisplayLevel=0` 保持。
+- Kernel/Add：删除全部 19 条禁用条目（Broadcom 四件套、`AMFIPass`、`DebugEnhancer`、`NullEthernet`、`SMCLightSensor`、`UTBDefault`、`USBPorts`、`HoRNDIS`、`RtWlanU*`、旧 `AirportItlwm`/`AirportItlwm-Tahoe`、`IntelBTPatcher-Tahoe`、`VoodooGPIO`、`VoodooPS2` 的 `VoodooInput`/`Mouse`/`Trackpad` 条目）；启用条目顺序不变。
+- ACPI：删除 5 张表单（`SSDT-Disable_Network_GPP6`、`SSDT-CPUR`、`SSDT-ALIB`、`SSDT-ALIB-TB21`、`SSDT-BFCOPY`）及 build34 `MOVE→XOVE` patch；仅保留 S5 与 TPDF 两条 DSDT patch。
+- `SSDT-BFCOPY` + `phx-legacy-boot` 依据：在 nullarc 源码树（`src/phxbringup/v2/`、`src/phxaccel/` 及其上层目录）递归 `grep -rn` 搜索 `BFCOPY` 与 `phx-legacy-boot` 均无匹配（`grep` 退出码 1），`PhxBringup` v2（`kKextBuild=36`）与 `PhxAccel` 源码及已编译 kext 字符串均不读取，故移除。
+- 读卡器：`RealtekCardReader.kext` 0.9.8（`science.firewolf.rtsx`，`IOPCIMatch 0x522A10EC`）+ `RealtekCardReaderFriend.kext` 1.0.5（`science.firewolf.rtsf`，Lilu 插件）；均取自 `0xFireWolf/*` RELEASE 资产，x86_64，Darwin `25.0.0–25.99.99`。v0.9.8 默认使用新的卡信息格式，macOS 26 无需 boot-arg（`-iosdlccd` 只用于旧系统）；Friend 1.0.5 的上游说明明确支持 Tahoe 且要求 Reader 0.9.8。
+- 部署助手：新增 `tools/stage_efi_deploy.py`（默认 dry-run；`--apply` 才写入），保留目标 EFI 的 `MLB`/`SystemSerialNumber`/`SystemUUID`、写入 6 字节 `ROM`、要求 `boot-args` 与目标逐字节一致、写入前 `plutil -lint` + 匹配版本 `ocvalidate`、备份目标 EFI 并生成可执行 `rollback-efi.sh`；新增 `tests/test_stage_efi_deploy.py`。
+- 校验结果：`plutil -lint` OK；OpenCore 1.0.8 `ocvalidate` 报告 `No issues found`（exit 0）；`tools/validate_repository.py` 全项通过；`tools/` 回归 28 项、`tests/test_stage_efi_deploy.py` 15 项全部通过；`boot-args` 全文 SHA-256 与 `origin/main` `49b0e2c` 完全一致（`de23299a…098cf`）。
+- 保留未启用的 bundle：`AMFIPass.kext`、`UTBDefault.kext`、`AirportItlwm-Tahoe.kext`、`IntelBluetoothFirmware.kext`、`IntelBTPatcher.kext` 仍被 `variants/` 中已记录的历史/回退配置引用，故只从主配置移除条目，不删除文件。
+- 边界：未挂载/写入 `disk0s1`（`/Volumes/EFI`），未改 NVRAM、`/Users/Shared/phx-v2`、`/Library/Extensions`，未重启，未推送远端；读卡器与 RELEASE 构建尚未实机验证。
+
 ## 2026-12-14：Item #59 Stage 2B/2C 实机双满血验收 + Stage 3 仓库同步（已结单）
 - 结论：机主实机验收满意，确认**保持当前 ForbiddenItlwm 配置**，并将其同步为仓库脱敏主基线。
 - 实机验收（macOS 26.7.2 `25G332`，AX210 `0x2725`）：

@@ -1,58 +1,55 @@
 # 组件清单
 
-本表对应 2026-12-14 本机现网运行的 macOS Tahoe 26.7.2（`25G332`）/ Darwin 25.6.0 EFI（ForbiddenItlwm + BTLEAdvFixup 基线），也就是仓库当前 `EFI/OC/config.plist`。版本与 Bundle ID 读取自各 bundle 的 `Contents/Info.plist`；状态、`Arch`、`MinKernel`、`MaxKernel` 读取自 `Kernel/Add`。
+本表对应 **2026-12-15 Item #84 Stage 1 清理版** `EFI/OC/config.plist`：以 2026-12-14 实机验收的 Tahoe 26.7.2（`25G332`）/ Darwin 25.6.0 基线（ForbiddenItlwm + BTLEAdvFixup + Radeon 780M NullArc）为内容，叠加 OpenCore 1.0.8 RELEASE 二进 制、关闭调试日志、移除全部禁用条目与未引用组件，并新增 RTS522A 读卡器驱动。版本与 Bundle ID 读取自各 bundle 的 `Contents/Info.plist`；`Arch`、`MinKernel`、`MaxKernel` 读取自 `Kernel/Add`。
 
-`—` 表示该条目在配置中留空，或该 bundle 未随当前 EFI 提供。旧 Broadcom/Realtek/Android 网络条目仍以禁用形式保留在配置中，但对应目录已不在现网 EFI；它们不会加载。
+`Kernel/Add`、`ACPI/Add`、`ACPI/Patch` 中**不再保留任何 `Enabled=false` 条目**；`tools/validate_repository.py` 会拒绝重新引入禁用条目。除读卡器外，所有启用条目均为 2026-12-14 已实机验收的组件；读卡器为 Item #84 新增，尚未实机验证。
 
 | Kernel/Add 路径 | Bundle ID | Version | 状态 | Arch | MinKernel | MaxKernel |
 | --- | --- | --- | --- | --- | --- | --- |
 | `Lilu.kext` | as.vit9696.Lilu | 1.7.3 | 启用 | Any | — | — |
-| `BrcmPatchRAM3.kext` | — | — | 禁用 | x86_64 | 19.0.0 | — |
-| `BrcmFirmwareData.kext` | — | — | 禁用 | x86_64 | 19.0.0 | — |
-| `BrcmBluetoothInjector.kext` | — | — | 禁用 | x86_64 | 19.0.0 | 20.99.99 |
-| `BlueToolFixup.kext` | — | — | 禁用 | x86_64 | 21.0.0 | — |
-| `AMFIPass.kext` | com.dhinakg.AMFIPass | 1.4.1 | 启用 | Any | 20.0.0 | — |
+| `RealtekCardReader.kext` | science.firewolf.rtsx | 0.9.8 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
+| `RealtekCardReaderFriend.kext` | science.firewolf.rtsf | 1.0.5 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
+| `NMTrust.kext` | com.nullarc.NMTrust | 1.0.0 | 启用 | x86_64 | — | — |
 | `VirtualSMC.kext` | as.vit9696.VirtualSMC | 1.3.9 | 启用 | Any | — | — |
 | `PhxBringup.kext` | org.drip.PhxBringup | 1.0.0 | 启用 | x86_64 | 25.0.0 | — |
 | `PhxCPPC.kext` | org.drip.PhxCPPC | 1.0.2 | 启用 | x86_64 | 25.0.0 | — |
-| `DebugEnhancer.kext` | as.lvs1974.DebugEnhancer | 1.0.8 | 禁用 | x86_64 | — | — |
 | `AppleALC.kext` | as.vit9696.AppleALC | 1.9.9 | 启用 | Any | 19.0.0 | — |
 | `SimpleHDA.kext` | cn.laobamac.SimpleHDA | 1.0.1 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
 | `AppleMCEReporterDisabler.kext` | org.xlnc.disabler.MCEReporter | 1.2 | 启用 | Any | — | — |
 | `BrightnessKeys.kext` | as.acidanthera.BrightnessKeys | 1.0.4 | 启用 | Any | — | — |
 | `ForgedInvariant.kext` | org.ChefKiss.ForgedInvariant | 1.5.0 | 启用 | Any | — | — |
 | `NVMeFix.kext` | org.acidanthera.NVMeFix | 1.1.4 | 启用 | Any | 18.0.0 | — |
-| `NullEthernet.kext` | — | — | 禁用 | Any | — | — |
-| `RealtekCardReader.kext` | — | — | 禁用 | Any | 18.0.0 | 23.99.99 |
 | `RestrictEvents.kext` | as.vit9696.RestrictEvents | 1.1.7 | 启用 | Any | — | — |
 | `SMCBatteryManager.kext` | ru.usrsse2.SMCBatteryManager | 1.3.9 | 启用 | Any | — | — |
-| `SMCLightSensor.kext` | ru.usrsse2.SMCLightSensor | 1.3.9 | 禁用 | Any | — | — |
 | `USBToolBox.kext` | com.dhinakg.USBToolBox.kext | 1.2.0 | 启用 | Any | — | — |
-| `UTBDefault.kext` | com.dhinakg.USBToolBox.injector | 1.0 | 禁用 | Any | — | — |
 | `UTBMap.kext` | com.dhinakg.USBToolBox.map | 1.2 | 启用 | Any | — | — |
 | `VoodooI2C.kext/Contents/PlugIns/VoodooI2CServices.kext` | com.alexandred.VoodooI2CServices | 1 | 启用 | Any | — | — |
-| `VoodooI2C.kext/Contents/PlugIns/VoodooGPIO.kext` | org.coolstar.VoodooGPIO | 1.1 | 禁用 | Any | — | — |
 | `VoodooI2C.kext` | com.alexandred.VoodooI2C | 2.9.1 | 启用 | Any | — | — |
 | `VoodooI2C.kext/Contents/PlugIns/VoodooInput.kext` | me.kishorprins.VoodooInput | 1.1.7 | 启用 | Any | — | — |
 | `VoodooI2CHID.kext` | com.alexandred.VoodooI2CHID | 1 | 启用 | Any | — | — |
 | `VoodooPS2Controller.kext` | as.acidanthera.voodoo.driver.PS2Controller | 2.3.8 | 启用 | Any | — | — |
-| `VoodooPS2Controller.kext/Contents/PlugIns/VoodooInput.kext` | me.kishorprins.VoodooInput | 1.1.7 | 禁用 | Any | — | — |
 | `VoodooPS2Controller.kext/Contents/PlugIns/VoodooPS2Keyboard.kext` | as.acidanthera.voodoo.driver.PS2Keyboard | 2.3.8 | 启用 | Any | — | — |
-| `VoodooPS2Controller.kext/Contents/PlugIns/VoodooPS2Mouse.kext` | as.acidanthera.voodoo.driver.PS2Mouse | 2.3.8 | 禁用 | Any | — | — |
-| `VoodooPS2Controller.kext/Contents/PlugIns/VoodooPS2Trackpad.kext` | as.acidanthera.voodoo.driver.PS2Trackpad | 2.3.8 | 禁用 | Any | — | — |
-| `HoRNDIS.kext` | — | — | 禁用 | Any | — | — |
-| `RtWlanU.kext` | — | — | 禁用 | Any | — | — |
-| `RtWlanU1827.kext` | — | — | 禁用 | Any | — | — |
-| `USBPorts.kext` | com.Headsoft.USBPorts | 1.0 | 禁用 | Any | — | — |
 | `RealtekRTL8111.kext` | com.insanelymac.RealtekRTL8111 | 3.0.4 | 启用 | x86_64 | — | — |
-| `AirportItlwm-Tahoe.kext` | com.zxystd.AirportItlwm | 2.4.0 | 禁用 | x86_64 | 25.0.0 | 25.99.99 |
 | `IntelBluetoothFirmware-Tahoe.kext` | com.zxystd.IntelBluetoothFirmware | 2.5.3 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
-| `IntelBTPatcher-Tahoe.kext` | com.zxystd.IntelBTPatcher | 2.5.3 | 禁用 | x86_64 | 25.0.0 | 25.99.99 |
 | `BlueToolFixup-Tahoe.kext` | as.acidanthera.BlueToolFixup | 2.7.2 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
 | `BTLEAdvFixup.kext` | com.retropineaple.BTLEAdvFixup | 0.9.13 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
 | `ForbiddenItlwm.kext` | com.retropineaple.ForbiddenItlwm | 0.7.0 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
 | `ItlXhciKick.kext` | com.itlmt7925.xhcikick | 0.1.0 | 启用 | x86_64 | 21.0.0 | — |
 | `ThinkBookPanelEDID.kext` | org.local.ThinkBookPanelEDID | 1.0.0 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
+
+加载顺序（与 `Kernel/Add` 一致，依赖在前）：`Lilu` → 读卡器两件套 → `NMTrust` → `VirtualSMC` → `PhxBringup` → `PhxCPPC` → `AppleALC`/`SimpleHDA` → 电池/输入/USB → `RealtekRTL8111` → Tahoe 蓝牙栈 → `BTLEAdvFixup` → `ForbiddenItlwm` → `ItlXhciKick` → `ThinkBookPanelEDID`。
+
+## 2026-12-15 移除的条目（Item #84）
+
+| 类别 | 移除项 | 依据 |
+| --- | --- | --- |
+| Kernel/Add + bundle | `AirportItlwm.kext`（非 Tahoe）、`DebugEnhancer.kext`、`SMCLightSensor.kext`、`USBPorts.kext`、`IntelBTPatcher-Tahoe.kext` | 已无任何配置启用；主配置改由 `ForbiddenItlwm`/`BTLEAdvFixup` 承担 |
+| Kernel/Add 条目 | `BrcmPatchRAM3`、`BrcmFirmwareData`、`BrcmBluetoothInjector`、`BlueToolFixup`、`AMFIPass`、`NullEthernet`、`UTBDefault`、`HoRNDIS`、`RtWlanU`、`RtWlanU1827`、`AirportItlwm-Tahoe.kext`，以及 `VoodooI2C` 的 `VoodooGPIO`、`VoodooPS2` 的 `VoodooInput`/`VoodooPS2Mouse`/`VoodooPS2Trackpad` 禁用条目 | 硬件不符或已被替代；bundle 目录按需保留（见下） |
+| ACPI + 文件 | `SSDT-Disable_Network_GPP6`、`SSDT-CPUR`、`SSDT-ALIB`、`SSDT-ALIB-TB21`、`SSDT-BFCOPY`（`.aml`/`.dsl`） | 全部禁用或仅 build34 诊断试验使用 |
+| ACPI patch | build34 `MOVE→XOVE` 局部日志缓冲区 patch、ALIB→XLIB 禁用 patch | 唯一读取方为 `SSDT-BFCOPY`，随表移除 |
+| DeviceProperties | `PciRoot(0x1)/Pci(0x8,0x1)/Pci(0x0,0x0)` → `phx-legacy-boot` | `PhxBringup` v2（`kKextBuild=36`）与 `PhxAccel` 源码中无任何引用 |
+
+保留但未在主配置启用的 bundle：`AMFIPass.kext`、`UTBDefault.kext`、`AirportItlwm-Tahoe.kext`、`IntelBluetoothFirmware.kext`、`IntelBTPatcher.kext`。它们只被 `variants/` 下 2026-11-04 历史对照配置引用（`ax210-tahoe` 启用 `AirportItlwm-Tahoe.kext`，`ax210-bluetooth-official` 启用官方 2.4.0 蓝牙三件套，其余历史节点启用 `AMFIPass`/`UTBDefault`），删除会破坏这些已记录的回退路径，因此保留文件、仅从发布主配置移除条目。
 
 ## 启用的 ACPI 表
 
@@ -63,26 +60,22 @@
 | `SSDT-USBX.aml` | 启用 | 由 ThinkBook ACPI 生成的 USB 供电属性 |
 | `SSDT-EC-ThinkBook.aml` | 启用 | 21LG：在已验证的 `PCI0.LPC0` 下为 Darwin 提供假 EC，保留真实 EC0 |
 | `SSDT-TPDF.aml` | 启用 | 仅 ELAN06FA：Darwin 下绕过 Windows TPOS 条件，保留 TPID 选择器与非 Darwin 原状态 |
-| `SSDT-BFCOPY.aml` | 启用 | build34 局部日志缓冲区复制实验，配合下方精确 DSDT patch |
-
-其余随包 ACPI（`SSDT-CPUR.aml`、`SSDT-Disable_Network_GPP6.aml`、`SSDT-ALIB.aml`、`SSDT-ALIB-TB21.aml`）均保持禁用。
 
 ## 启用的 ACPI patch
 
 1. ThinkBook S5 关机修复：在 `_PTS(5)` 中跳过固件 `PWDE=One` 唤醒布置（`Find` 6 字节，`Count=1`，`TableSignature=DSDT`）。
 2. ELAN06FA 精确 33 字节 `TPDF._STA -> XSTA`：`TableSignature=DSDT`、`Count=1`，`Find[2:6] == b'_STA'`、`Replace[2:6] == b'XSTA'`，其余字节一致；必须配合 `SSDT-TPDF.aml`。
-3. build34 local log-buffer copy：精确 7 字节 `Find`/`Replace`，`TableSignature=DSDT`、`Count=1`。
 
-`SSDT-XOSI.aml` 与 ALIB -> XLIB 重命名 patch 均未启用。
+## UEFI 驱动与 OpenCore 构建
 
-## UEFI 驱动
+| 路径 | 状态 | 来源 |
+| --- | --- | --- |
+| `HfsPlus.efi` | 启用 | 既有文件（未随 Item #84 替换） |
+| `OpenRuntime.efi` | 启用 | `OpenCore-1.0.8-RELEASE.zip` → `X64/EFI/OC/Drivers/` |
+| `OpenCanopy.efi` | 启用 | 同上；`EFI/OC/Resources/` 自定义图标/标签保持不变 |
+| `ResetNvramEntry.efi` | 启用 | 同上 |
 
-| 路径 | 状态 |
-| --- | --- |
-| `HfsPlus.efi` | 启用 |
-| `OpenRuntime.efi` | 启用 |
-| `OpenCanopy.efi` | 启用 |
-| `ResetNvramEntry.efi` | 启用 |
+`EFI/BOOT/BOOTx64.efi` 与 `EFI/OC/OpenCore.efi` 同样取自官方 1.0.8 RELEASE 包（SHA-256 见 `tools/validate_repository.py` 的固定哈希）。RELEASE 包不含任何 DEBUG 断言字符串；`Misc.Audio.AudioSupport=false`，因此无需 OpenCorePkg 的 `Resources/Audio` 目录。
 
 ## DeviceProperties
 
@@ -90,21 +83,45 @@
 | --- | --- |
 | `PciRoot(0x0)/Pci(0x8,0x1)/Pci(0x0,0x0)` | `phx-edid`：CSO1615 面板 EDID，128 字节；EDID 序列字段为 `00000000` |
 | `PciRoot(0x0)/Pci(0x8,0x1)/Pci(0x0,0x6)` | `layout-id = 11`（AppleALC / SimpleHDA 音频布局） |
-| `PciRoot(0x1)/Pci(0x8,0x1)/Pci(0x0,0x0)` | `phx-legacy-boot`：128 字节 NullArc 启动参数 |
+
+## Misc.Debug
+
+| 键 | 值 | 说明 |
+| --- | --- | --- |
+| `Target` | `0` | 关闭屏幕与 `EFI` FAT32 文件调试日志（原 `65`） |
+| `AppleDebug` | `False` | 原 `True` |
+| `ApplePanic` | `False` | 原 `True` |
+| `DisableWatchDog` | `False` | 保持 |
+| `DisplayLevel` | `0` | 保持 |
+
+`Misc.Security`、`Booter.Quirks`、`Kernel.Quirks`、24 条 AMD `Kernel.Patch`、`NVRAM` 全部未改。`Booter.Quirks.ResizeGpuBars` 与 `ResizeAppleGpuBars` 均为 `-1`。
 
 ## boot-args 与安全设置
 
 当前 `boot-args`：
 
 ```text
-revpatch=cpuname,sbvmm ipc_control_port_options=0 amfi=0x80 amfi_get_out_of_my_way=0x1 -amfipassbeta -vi2c-force-polling phxdebug=1 alcid=11 phx780m=1 phx_uma_vram=2
+revpatch=cpuname,sbvmm ipc_control_port_options=0 -vi2c-force-polling phxdebug=1 alcid=11 phx780m=1 phx_uma_vram=2 -btleadv
 ```
 
-- `-vi2c-force-polling` 只出现一次；`alcid=11`、`phx780m=1`、`phx_uma_vram=2` 为当前实机验证值。
-- `csr-active-config = 7F080000`，`SecureBootModel = Disabled`，`AMFIPass.kext` 启用；这是实验性安全放宽，不是生产配置。
+- Item #84 未改动 `boot-args` 的任何一个字节；该字符串与 `origin/main` `49b0e2c` 的 SHA-256 完全一致。
+- `-vi2c-force-polling`、`-btleadv` 各出现一次；`alcid=11`、`phx780m=1`、`phx_uma_vram=2` 为当前实机验证值。
+- `csr-active-config = 7F080000`，`SecureBootModel = Disabled`；AMFI 放行由 `NMTrust.kext` 承担，不使用 `AMFIPass.kext` 或 `amfi_get_out_of_my_way` 参数。这是实验性安全放宽，不是生产配置。
 - `ExtendBTFeatureFlags = True`；`bluetoothExternalDongleFailed` 为 1 个零字节，`bluetoothInternalControllerInfo` 为 14 个零字节。
 
 2026-11-04 的 `variants/ax210-tahoe/` 与 `variants/ax210-bluetooth-official/` 是历史单项对照配置，不再是主配置状态；来源、哈希与边界见 [AX210-WIFI.md](AX210-WIFI.md) 和 [AX210-BLUETOOTH.md](AX210-BLUETOOTH.md)。
+
+## SD 读卡器（Item #84 新增）
+
+| 组件 | 版本 | Bundle ID | 来源 |
+| --- | --- | --- | --- |
+| `RealtekCardReader.kext` | 0.9.8 | `science.firewolf.rtsx` | `0xFireWolf/RealtekCardReader` tag `v0.9.8` RELEASE 资产（`RealtekCardReader_0.9.8_380819f_RELEASE.zip`） |
+| `RealtekCardReaderFriend.kext` | 1.0.5 | `science.firewolf.rtsf` | `0xFireWolf/RealtekCardReaderFriend` tag `v1.0.5` RELEASE 资产（`RealtekCardReaderFriend_1.0.5_fd3ac4b_RELEASE.zip`） |
+
+- PCI 匹配：`RealtekRTS522AController` 的 `IOPCIMatch = 0x522A10EC`，即本机 `10ec:522a`。
+- `RealtekCardReaderFriend` 是 Lilu 插件（`OSBundleLibraries.as.vit9696.Lilu >= 1.4.7`），必须排在 `Lilu.kext` 之后；两个 bundle 均为 x86_64（非 fat），依赖公开的 `IOPCIFamily`/`IOStorageFamily`/`IOUSBHostFamily`。
+- macOS 26（Darwin 25）无需任何 boot-arg：v0.9.8 默认使用新的卡信息格式；`-iosdlccd` 仅用于更早的 macOS。其余 `rtsx*` 参数为可选调优，本仓库未添加。
+- 两个 bundle 均未签名（OpenCore 注入，无需签名），`Contents/Resources/LICENSE` 为 BSD 3-Clause。
 
 ### Code Signing & Security
 
