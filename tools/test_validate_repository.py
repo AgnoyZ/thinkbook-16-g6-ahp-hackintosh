@@ -86,6 +86,28 @@ class RepositoryBaselineTests(unittest.TestCase):
     def test_dytc_50w_table_is_consistent(self):
         validate_dytc_50w_table(self.oc)
 
+    def test_dytc_50w_table_pins_alib_leveling(self):
+        """Item #90: the ALIB(0x0C) 45 W packet is pinned in the AML and DSL."""
+        from validate_repository import DYTC_ALIB_PACKET
+        self.assertEqual(DYTC_ALIB_PACKET.hex(), '110005c8af000006c8af000007c8af0000')
+        with tempfile.TemporaryDirectory() as directory:
+            oc = Path(directory)
+            (oc / 'ACPI').mkdir(parents=True)
+            for name in ('SSDT-DYTC-50W.dsl', 'SSDT-DYTC-50W.aml'):
+                shutil.copy(self.oc / 'ACPI' / name, oc / 'ACPI' / name)
+            validate_dytc_50w_table(oc)
+            aml = oc / 'ACPI/SSDT-DYTC-50W.aml'
+            data = aml.read_bytes()
+            aml.write_bytes(data.replace(DYTC_ALIB_PACKET, b'\x00' * len(DYTC_ALIB_PACKET)))
+            with self.assertRaisesRegex(AssertionError, 'missing the ALIB'):
+                validate_dytc_50w_table(oc)
+            aml.write_bytes(data)
+            dsl = oc / 'ACPI/SSDT-DYTC-50W.dsl'
+            source = dsl.read_text(encoding='utf-8')
+            dsl.write_text(source.replace('\\_SB.ALIB (0x0C, PLVL)', '\\_SB.ALIB (0x0C, XSMU)'), encoding='utf-8')
+            with self.assertRaisesRegex(AssertionError, 'must call ALIB'):
+                validate_dytc_50w_table(oc)
+
     def test_main_baseline_rejects_disabled_kernel_entry(self):
         config = deepcopy(self.main)
         entry = deepcopy(next(e for e in config['Kernel']['Add'] if e['BundlePath'] == 'Lilu.kext'))

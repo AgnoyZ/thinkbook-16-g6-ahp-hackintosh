@@ -1,5 +1,15 @@
 # 测试记录
 
+## 2026-12-15：Item #90 Stage 2——ALIB(0x0C) 45W SMU13 限幅 + 遥测 kext 预置（未重启、未推送）
+
+- 目标：在保留 `DUAP` 50W EC 墙的前提下，用本机固件原生 `\_SB.ALIB(0x0C)` 包把 SMU13 的 `STAPM = fPPT = sPPT = 45000 mW` 拉低 5W，让 `CPPC_BOOST=1` 的多核突发先被 SMU13 平滑限幅，不去触发 EC 50W 墙的 545 MHz 迟滞悬崖；同时部署只读遥测版 `PhxBringup.kext`。
+- 固件契约复核（`acpi-review/`）：`SSDT-5.aml`（`CB-01   `，33814 字节）的 `\_SB.ALIB`（`Method (ALIB, 2, NotSerialized)`）在 `Arg0 == 0x0C` 分支调用 `A032 (Arg1)`；`A032` 以 `{tag, u32}` 列表遍历，tag `0x05/0x06/0x07` 分别经 `A018` 写入 SMU13 的 STAPM/fPPT/sPPT。OEM 自身 `TCAM()`→`DUAP()` 在 AC 下也用 `STAPM = 0xAFC8`（45000 mW），因此 45W 取值与 OEM 表一致，不是新常量。
+- 表改动：`SSDT-DYTC-50W.dsl` 增加 `External (_SB_.ALIB, MethodObj)`，在 `Scope (\_SB.PCI0.LPC0.EC0.VPC0)` 下新增 **scope 级** `Name (PLVL, Buffer (0x11))`（`0x11,0x00` + 三组 `tag,0xC8,0xAF,0x00,0x00`），`DINI` 在 `DYTC(0x000FB001)`、`DYTC(0x00105001)` 之后以 `If (CondRefOf (\_SB.ALIB))` 守卫调用 `\_SB.ALIB (0x0C, PLVL)`。`Name` 放在方法内会触发 iasl Remark 2173（方法内建命名对象低效），故置于 scope 级。
+- 编译与字节校验：`iasl 20200925` 编译 **0 Errors / 0 Warnings / 0 Remarks / 0 Optimizations**，AML 425 字节（原 355），`DYTC50W`、校验和为 0；AML 中 17 字节包 `11 00 05 C8 AF 00 00 06 C8 AF 00 00 07 C8 AF 00 00` 逐字节命中，反汇编往返与源等价（`PLVL` 仍在 `Scope` 级、`ALIB(0x0C, PLVL)` 在 `DINI` 内）。
+- 遥测 kext：取 nullarc `smu13-power-leveling` 仓库 `a6ac539`（`kKextBuild=36` 不变）的 `build/v2-private/PhxBringup.kext`；`codesign --verify --deep --strict` PASS，Mach-O UUID `33E38673-3A4D-328C-8141-0CB295334D57`，二进制 SHA-256 `738c8ac7…3ea24e`。该构建只新增只读 `debug.phx_pm_stapm_opn_mw` / `debug.phx_pm_stapm_cur_mw` 两个遥测字段，功率限幅写入路径因 gate 关闭而**未编译进二进制**（无 `powerLimitApply` 符号）。
+- 离线校验：`plutil -lint` OK；OpenCore 1.0.8 `ocvalidate` `No issues found`（exit 0）；`tools/validate_repository.py` 全项通过；`tools/` 回归 37 项（新增 ALIB 包固定测试）、`tests/test_stage_efi_deploy.py` 15 项全部通过；`boot-args` SHA-256 仍为 `beb01e5f…22b9`，SMBIOS/`ROM` 仍为空。
+- 边界：本次仅本地提交，**未推送、未开 PR**；ALIB 45W 限幅与遥测 kext 均为预置状态，**尚未重启验证**；未修改 `/Library/Preferences/local.nullarc.phx-power-tune.conf`。
+
 ## 2026-12-15：Darwin 开机 50W DUAP 解锁（实机重启验证通过，Fn+Q 已按 Plan A 退役）
 
 - 目标：绕过 macOS 无 Lenovo ITS 服务时 BIOS 默认 `ITSM=0x00`（`DUAT`，16" AC SPL 26W）导致的 SMU13 降频（545 MHz / 400 MHz memclk）。
