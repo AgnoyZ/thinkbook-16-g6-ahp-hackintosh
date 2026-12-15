@@ -7,12 +7,13 @@ import tempfile
 import unittest
 
 from validate_repository import (
-    AX210_BUNDLE, DYTC_DINI_FIND, DYTC_Q3E_FIND, FORBIDDEN_WIFI_BUNDLE, SMC_PHX_SENSOR_BUNDLE,
+    AX210_BUNDLE, DYTC_DINI_FIND, DYTC_Q3E_FIND, DYTC_Q3E_REPLACE, FORBIDDEN_WIFI_BUNDLE,
+    SMC_PHX_SENSOR_BUNDLE,
     WAVE3_BOOT_ARGS, WAVE3_CSR_ACTIVE_CONFIG,
     check_identifiers, check_repository_hygiene, kernel_range,
     validate, validate_ax210_bundle, validate_ax210_profile,
     validate_bluetooth_bundles, validate_bluetooth_profile, validate_card_reader_bundles,
-    validate_dytc_fnq_table, validate_kext_conflicts, validate_main_baseline, validate_phx_sensor_bundles,
+    validate_dytc_50w_table, validate_kext_conflicts, validate_main_baseline, validate_phx_sensor_bundles,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,22 +63,28 @@ class RepositoryBaselineTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             validate_main_baseline(config, self.oc)
 
-    def test_main_baseline_requires_dytc_patch_pair(self):
-        for find in (DYTC_DINI_FIND, DYTC_Q3E_FIND):
-            with self.subTest(find=find.hex()):
-                config = deepcopy(self.main)
-                config['ACPI']['Patch'] = [p for p in config['ACPI']['Patch'] if p['Find'] != find]
-                with self.assertRaises(AssertionError):
-                    validate_main_baseline(config, self.oc)
-
-    def test_main_baseline_requires_dytc_ssdt(self):
+    def test_main_baseline_requires_dytc_dini_patch(self):
         config = deepcopy(self.main)
-        config['ACPI']['Add'] = [e for e in config['ACPI']['Add'] if e['Path'] != 'SSDT-DYTC-FnQ.aml']
+        config['ACPI']['Patch'] = [p for p in config['ACPI']['Patch'] if p['Find'] != DYTC_DINI_FIND]
         with self.assertRaises(AssertionError):
             validate_main_baseline(config, self.oc)
 
-    def test_dytc_fnq_table_is_consistent(self):
-        validate_dytc_fnq_table(self.oc)
+    def test_main_baseline_rejects_retired_q3e_patch(self):
+        config = deepcopy(self.main)
+        entry = next(p for p in config['ACPI']['Patch'] if p['Find'] == DYTC_DINI_FIND)
+        entry['Find'] = DYTC_Q3E_FIND
+        entry['Replace'] = DYTC_Q3E_REPLACE
+        with self.assertRaisesRegex(AssertionError, '_Q3E rename patch must not ship'):
+            validate_main_baseline(config, self.oc)
+
+    def test_main_baseline_requires_dytc_ssdt(self):
+        config = deepcopy(self.main)
+        config['ACPI']['Add'] = [e for e in config['ACPI']['Add'] if e['Path'] != 'SSDT-DYTC-50W.aml']
+        with self.assertRaises(AssertionError):
+            validate_main_baseline(config, self.oc)
+
+    def test_dytc_50w_table_is_consistent(self):
+        validate_dytc_50w_table(self.oc)
 
     def test_main_baseline_rejects_disabled_kernel_entry(self):
         config = deepcopy(self.main)

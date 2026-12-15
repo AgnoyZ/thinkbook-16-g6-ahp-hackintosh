@@ -2,6 +2,7 @@
 from pathlib import Path
 import hashlib
 import plistlib
+import re
 import struct
 
 IDENTITY_KEYS = {
@@ -135,7 +136,7 @@ MAIN_TAHOE_RANGES = {
 
 MAIN_ACPI = {
     'SSDT-PLUG-ALT.aml', 'SSDT-PNLF.aml', 'SSDT-USBX.aml',
-    'SSDT-EC-ThinkBook.aml', 'SSDT-TPDF.aml', 'SSDT-DYTC-FnQ.aml',
+    'SSDT-EC-ThinkBook.aml', 'SSDT-TPDF.aml', 'SSDT-DYTC-50W.aml',
 }
 
 S5_FIND = bytes.fromhex('700150574445')
@@ -143,11 +144,11 @@ S5_REPLACE = bytes.fromhex('700050574445')
 TPDF_FIND = bytes.fromhex('14205f53544100a0157b929554504f530a6093545049440a0600a40a0fa103a400')
 TPDF_REPLACE = bytes.fromhex('14205853544100a0157b929554504f530a6093545049440a0600a40a0fa103a400')
 
-# Lenovo SSDT "CB-01   " DYTC/Fn+Q contract. Both patterns were verified to
-# occur exactly once across the 44 firmware AML tables (2026-12-15 review):
-# DINI is a Serialized MethodOp with a two-byte PkgLength; _Q3E is a
-# NotSerialized MethodOp with a one-byte PkgLength. Only the trailing name
-# bytes change, so the lengths and flags stay identical.
+# Lenovo SSDT "CB-01   " DYTC contract, live-verified 2026-12-15. The 8-byte
+# DINI pattern occurs exactly once across the 44 firmware AML tables: a
+# Serialized MethodOp with a two-byte PkgLength, where only the method name
+# changes. The _Q3E rename was retired with Plan A: Fn+Q raises no EC _Q3E
+# query on this model, so only the boot-time 50 W DUAP unlock ships.
 DYTC_DINI_FIND = bytes.fromhex('144f1544494e4908')
 DYTC_DINI_REPLACE = bytes.fromhex('144f1558494e4908')
 DYTC_Q3E_FIND = bytes.fromhex('141a5f51334500')
@@ -264,13 +265,13 @@ def validate_main_baseline(main, oc):
         assert not (Path(oc) / 'ACPI' / retired).exists(), ('retired ACPI file still shipped', retired)
 
     patches = [patch for patch in main['ACPI']['Patch'] if patch['Enabled']]
-    assert len(patches) == 4, 'expected the two verified DSDT patches and the DYTC SSDT patch pair'
+    assert len(patches) == 3, 'expected the two verified DSDT patches and the single DYTC DINI SSDT patch'
     assert not [patch for patch in main['ACPI']['Patch'] if not patch['Enabled']], \
         'release baseline must not carry disabled ACPI patches'
     by_find = {patch['Find']: patch for patch in patches}
     dsdt_patches = [patch for patch in patches if patch['TableSignature'] == b'DSDT']
     ssdt_patches = [patch for patch in patches if patch['TableSignature'] == b'SSDT']
-    assert len(dsdt_patches) == 2 and len(ssdt_patches) == 2, 'ACPI patch table signatures drifted'
+    assert len(dsdt_patches) == 2 and len(ssdt_patches) == 1, 'ACPI patch table signatures drifted'
     for patch in patches:
         assert patch['Count'] == 1
     s5 = by_find[S5_FIND]
@@ -281,20 +282,19 @@ def validate_main_baseline(main, oc):
     assert tpdf['Find'][2:6] == b'_STA' and tpdf['Replace'][2:6] == b'XSTA'
     assert tpdf['Find'][:2] + tpdf['Find'][6:] == tpdf['Replace'][:2] + tpdf['Replace'][6:]
 
-    # DYTC / Fn+Q: rename only the firmware declarations in SSDT "CB-01   ";
-    # SSDT-DYTC-FnQ.aml must then provide the replacement DINI/_Q3E methods.
-    for find, replace, old_name, new_name in (
-        (DYTC_DINI_FIND, DYTC_DINI_REPLACE, b'DINI', b'XINI'),
-        (DYTC_Q3E_FIND, DYTC_Q3E_REPLACE, b'_Q3E', b'XQ3E'),
-    ):
-        patch = by_find[find]
-        assert patch['Replace'] == replace
-        assert patch['TableSignature'] == b'SSDT', 'DYTC patches must target SSDT tables'
-        assert patch['OemTableId'] == b'CB-01   ', 'DYTC patches must target the CB-01 Lenovo SSDT'
-        assert patch['TableLength'] == DYTC_SSDT_TABLE_LENGTH
-        assert len(find) == len(replace)
-        assert find[-5:-1] == old_name and replace[-5:-1] == new_name
-        assert find[:-5] + find[-1:] == replace[:-5] + replace[-1:], 'only the method name may change'
+    # DYTC: rename only the firmware DINI declaration in SSDT "CB-01   ";
+    # SSDT-DYTC-50W.aml then provides the Darwin boot-time DUAP selector.
+    # Plan A retired the _Q3E rename: Fn+Q raises no EC query on this model.
+    assert DYTC_Q3E_FIND not in by_find, 'the retired _Q3E rename patch must not ship'
+    assert DYTC_Q3E_REPLACE not in {patch['Replace'] for patch in patches}
+    dytc = by_find[DYTC_DINI_FIND]
+    assert dytc['Replace'] == DYTC_DINI_REPLACE
+    assert dytc['TableSignature'] == b'SSDT', 'the DYTC patch must target SSDT tables'
+    assert dytc['OemTableId'] == b'CB-01   ', 'the DYTC patch must target the CB-01 Lenovo SSDT'
+    assert dytc['TableLength'] == DYTC_SSDT_TABLE_LENGTH
+    assert dytc['Find'][-5:-1] == b'DINI' and dytc['Replace'][-5:-1] == b'XINI'
+    assert dytc['Find'][:-5] + dytc['Find'][-1:] == dytc['Replace'][:-5] + dytc['Replace'][-1:], \
+        'only the method name may change'
 
     args = main['NVRAM']['Add'][NVRAM_GUID]['boot-args'].split()
     assert args.count('-vi2c-force-polling') == 1
@@ -382,24 +382,33 @@ def validate_phx_sensor_bundles(oc):
         'PhxBringup binary drifted from the live-verified Wave 3 build (kKextBuild=36)'
 
 
-def validate_dytc_fnq_table(oc):
-    """Pin the DYTC bridge payload and prove it only forwards to the native handler."""
-    dsl = Path(oc) / 'ACPI/SSDT-DYTC-FnQ.dsl'
-    aml = Path(oc) / 'ACPI/SSDT-DYTC-FnQ.aml'
-    assert dsl.is_file(), 'SSDT-DYTC-FnQ.dsl source must ship with the AML'
+def validate_dytc_50w_table(oc):
+    """Pin the live-verified 50 W boot payload and prove it only forwards to DYTC."""
+    dsl = Path(oc) / 'ACPI/SSDT-DYTC-50W.dsl'
+    aml = Path(oc) / 'ACPI/SSDT-DYTC-50W.aml'
+    assert dsl.is_file(), 'SSDT-DYTC-50W.dsl source must ship with the AML'
     data = aml.read_bytes()
-    assert data[:4] == b'SSDT' and data[16:24] == b'DYTCFNQ\0', 'unexpected SSDT-DYTC-FnQ.aml header'
-    for name in (b'DINI', b'_Q3E', b'XINI', b'XQ3E', b'DYTC', b'ITSM'):
-        assert name in data, ('SSDT-DYTC-FnQ.aml missing name', name.decode())
-    # DYTC command DWORDs: clear MMC, DUAP, DUPF, DUBT in little endian.
-    for command in ('01b00f00', '01501000', '01b01200', '01b01300'):
-        assert bytes.fromhex(command) in data, ('SSDT-DYTC-FnQ.aml missing DYTC command', command)
+    assert data[:4] == b'SSDT' and data[16:24] == b'DYTC50W\0', 'unexpected SSDT-DYTC-50W.aml header'
+    for name in (b'DINI', b'XINI', b'DYTC'):
+        assert name in data, ('SSDT-DYTC-50W.aml missing name', name.decode())
+    # The retired Fn+Q handler must not come back into the boot-only payload.
+    for retired in (b'_Q3E', b'XQ3E'):
+        assert retired not in data, ('SSDT-DYTC-50W.aml still carries the retired Fn+Q handler', retired.decode())
+    # DYTC command DWORDs, little endian: clear MMC override, then DUAP 50 W.
+    for command in ('01b00f00', '01501000'):
+        assert bytes.fromhex(command) in data, ('SSDT-DYTC-50W.aml missing DYTC command', command)
     source = dsl.read_text(encoding='utf-8')
     assert '_OSI ("Darwin")' in source
     assert 'Serialized' in source
-    for command in ('0x000FB001', '0x00105001', '0x0012B001', '0x0013B001'):
-        assert command in source, ('SSDT-DYTC-FnQ.dsl missing DYTC command', command)
-    # The bridge must never open-code EC writes; it only forwards to DYTC/XQ3E.
+    for command in ('0x000FB001', '0x00105001'):
+        assert command in source, ('SSDT-DYTC-50W.dsl missing DYTC command', command)
+    # Only the boot-time DUAP unlock ships; no DUPF/DUBT Fn+Q transitions.
+    # Comments are stripped first so the history note may name the retired path.
+    code = re.sub(r'/\*.*?\*/', '', source, flags=re.S)
+    code = '\n'.join(line.split('//', 1)[0] for line in code.splitlines())
+    for retired in ('0x0012B001', '0x0013B001', '_Q3E', 'XQ3E'):
+        assert retired not in code, ('SSDT-DYTC-50W.dsl still references the retired Fn+Q path', retired)
+    # The bridge must never open-code EC writes; it only forwards to DYTC/XINI.
     assert 'ECFM' not in source and 'ECIM' not in source and 'CITS' not in source
 
 
@@ -597,7 +606,7 @@ def validate(root):
     validate_main_baseline(main, oc)
     validate_card_reader_bundles(oc)
     validate_phx_sensor_bundles(oc)
-    validate_dytc_fnq_table(oc)
+    validate_dytc_50w_table(oc)
     ax210 = load_plist(root / 'variants/ax210-tahoe/config.plist')
     validate_ax210_profile(main, ax210)
     validate_ax210_bundle(oc)
@@ -623,7 +632,7 @@ def validate(root):
         'release_tree_has_no_disabled_entries': True,
         'card_reader_rts522a_valid': True,
         'smc_phx_sensor_readonly_valid': True,
-        'dytc_fnq_thermal_bridge_valid': True,
+        'dytc_50w_boot_unlock_valid': True,
         'wave3_boot_args_and_sip_valid': True,
         'ax210_release_hashes_valid': True,
         'ax210_profile_wifi_only': True,
