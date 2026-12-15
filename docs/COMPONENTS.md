@@ -61,7 +61,7 @@
 | `SSDT-USBX.aml` | 启用 | 由 ThinkBook ACPI 生成的 USB 供电属性 |
 | `SSDT-EC-ThinkBook.aml` | 启用 | 21LG：在已验证的 `PCI0.LPC0` 下为 Darwin 提供假 EC，保留真实 EC0 |
 | `SSDT-TPDF.aml` | 启用 | 仅 ELAN06FA：Darwin 下绕过 Windows TPOS 条件，保留 TPID 选择器与非 Darwin 原状态 |
-| `SSDT-DYTC-50W.aml` | 启用 | Darwin 专用开机功耗解锁：进入 `DUAP`（AC 50W SPL / 50W sPPT / 65W fPPT）；调用固件原生 `VPC0.DYTC`，随后 `\_SB.ALIB(0x0C)` 把 SMU13 `STAPM = fPPT = sPPT` 限到 45000 mW（比 EC 50W 墙低 5W）。实机重启验证 50.00W 持续 SPL、65.4W 突发 fPPT、全核约 4.34 GHz；ALIB 45W 限幅为 2026-12-15 预置，**尚未重启验证** |
+| `SSDT-DYTC-50W.aml` | 启用 | Darwin 专用开机功耗解锁：进入 `DUAP`（AC 50W SPL / 50W sPPT / 65W fPPT）；调用固件原生 `VPC0.DYTC`，随后 `\_SB.ALIB(0x0C)` 把 SMU13 `STAPM = fPPT = sPPT` 限到 45000 mW（比 EC 50W 墙低 5W）。实机重启验证：持续 50W、全核 4.14–4.17 GHz、`CPPC_BOOST=1` 下无 545 MHz 迟滞悬崖 |
 
 ## 启用的 ACPI patch
 
@@ -147,4 +147,4 @@ revpatch=cpuname,sbvmm ipc_control_port_options=0 -vi2c-force-polling alcid=11 p
 ### Code Signing & Security
 
 - `NMTrust.kext` 1.0.0 (Lilu plugin): per-CDHash + root-only `PhxGPU`/`GPUBundles` allow-list preserving macOS AMFI Library Validation without `AMFIPass` or `amfi_get_out_of_my_way=0x1`.
-- `PhxBringup.kext` 1.0.0 (`D5FDA1EF`, `kKextBuild=36`): hardened v2 AMD Radeon 780M driver (CSPRNG cookie, overflow-safe MM quotas, VCN 4.0.2).
+- `PhxBringup.kext` 1.0.0 (`D5FDA1EF`, `kKextBuild=36`, UUID `33E38673-3A4D-328C-8141-0CB295334D57`): hardened v2 AMD Radeon 780M driver (CSPRNG cookie, overflow-safe MM quotas, VCN 4.0.2) plus the Item #90 read-only SMU13 STAPM telemetry sysctls `debug.phx_pm_stapm_opn_mw` / `debug.phx_pm_stapm_cur_mw`. Both values are the raw `SmuMetrics_t` fields and read as **watts** despite the `_mw` suffix (kept to preserve the UUID); the gated power-limit transmit path is not compiled in (`powerLimitApply` absent).
