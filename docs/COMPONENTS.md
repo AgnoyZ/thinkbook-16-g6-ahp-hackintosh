@@ -1,8 +1,8 @@
 # 组件清单
 
-本表对应 **2026-12-15 Item #84 Stage 1 清理版** `EFI/OC/config.plist`：以 2026-12-14 实机验收的 Tahoe 26.7.2（`25G332`）/ Darwin 25.6.0 基线（ForbiddenItlwm + BTLEAdvFixup + Radeon 780M NullArc）为内容，叠加 OpenCore 1.0.8 RELEASE 二进 制、关闭调试日志、移除全部禁用条目与未引用组件，并新增 RTS522A 读卡器驱动。版本与 Bundle ID 读取自各 bundle 的 `Contents/Info.plist`；`Arch`、`MinKernel`、`MaxKernel` 读取自 `Kernel/Add`。
+本表对应 **2026-12-15 Wave 3 Boot 1 & Boot 2 实机验收版** `EFI/OC/config.plist`：以 2026-12-14 实机验收的 Tahoe 26.7.2（`25G332`）/ Darwin 25.6.0 基线（ForbiddenItlwm + BTLEAdvFixup + Radeon 780M NullArc）为内容，叠加 OpenCore 1.0.8 RELEASE 二进制、关闭调试日志、移除全部禁用条目与未引用组件，新增 RTS522A 读卡器驱动与 `SMCPhxSensor.kext`，并把 `boot-args` 去掉 `phxdebug=1`、SIP 收窄为 `0x803`。版本与 Bundle ID 读取自各 bundle 的 `Contents/Info.plist`；`Arch`、`MinKernel`、`MaxKernel` 读取自 `Kernel/Add`。
 
-`Kernel/Add`、`ACPI/Add`、`ACPI/Patch` 中**不再保留任何 `Enabled=false` 条目**；`tools/validate_repository.py` 会拒绝重新引入禁用条目。除读卡器外，所有启用条目均为 2026-12-14 已实机验收的组件；读卡器为 Item #84 新增，尚未实机验证。
+`Kernel/Add`、`ACPI/Add`、`ACPI/Patch` 中**不再保留任何 `Enabled=false` 条目**；`tools/validate_repository.py` 会拒绝重新引入禁用条目。表中全部启用条目均已在 Wave 3 Boot 1/Boot 2 实机验收中加载：零故障、零 `phxdebug=1`、SIP `0x803`、7 个 SMCPhxSensor 传感器键在线、RTS522A 读卡器可用。
 
 | Kernel/Add 路径 | Bundle ID | Version | 状态 | Arch | MinKernel | MaxKernel |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -11,6 +11,7 @@
 | `RealtekCardReaderFriend.kext` | science.firewolf.rtsf | 1.0.5 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
 | `NMTrust.kext` | com.nullarc.NMTrust | 1.0.0 | 启用 | x86_64 | — | — |
 | `VirtualSMC.kext` | as.vit9696.VirtualSMC | 1.3.9 | 启用 | Any | — | — |
+| `SMCPhxSensor.kext` | com.nullarc.SMCPhxSensor | 1.0.0 | 启用 | x86_64 | — | — |
 | `PhxBringup.kext` | org.drip.PhxBringup | 1.0.0 | 启用 | x86_64 | 25.0.0 | — |
 | `PhxCPPC.kext` | org.drip.PhxCPPC | 1.0.2 | 启用 | x86_64 | 25.0.0 | — |
 | `AppleALC.kext` | as.vit9696.AppleALC | 1.9.9 | 启用 | Any | 19.0.0 | — |
@@ -37,7 +38,7 @@
 | `ItlXhciKick.kext` | com.itlmt7925.xhcikick | 0.1.0 | 启用 | x86_64 | 21.0.0 | — |
 | `ThinkBookPanelEDID.kext` | org.local.ThinkBookPanelEDID | 1.0.0 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
 
-加载顺序（与 `Kernel/Add` 一致，依赖在前）：`Lilu` → 读卡器两件套 → `NMTrust` → `VirtualSMC` → `PhxBringup` → `PhxCPPC` → `AppleALC`/`SimpleHDA` → 电池/输入/USB → `RealtekRTL8111` → Tahoe 蓝牙栈 → `BTLEAdvFixup` → `ForbiddenItlwm` → `ItlXhciKick` → `ThinkBookPanelEDID`。
+加载顺序（与 `Kernel/Add` 一致，依赖在前）：`Lilu` → 读卡器两件套 → `NMTrust` → `VirtualSMC` → `SMCPhxSensor` → `PhxBringup` → `PhxCPPC` → `AppleALC`/`SimpleHDA` → 电池/输入/USB → `RealtekRTL8111` → Tahoe 蓝牙栈 → `BTLEAdvFixup` → `ForbiddenItlwm` → `ItlXhciKick` → `ThinkBookPanelEDID`。
 
 ## 2026-12-15 移除的条目（Item #84）
 
@@ -101,17 +102,28 @@
 当前 `boot-args`：
 
 ```text
-revpatch=cpuname,sbvmm ipc_control_port_options=0 -vi2c-force-polling phxdebug=1 alcid=11 phx780m=1 phx_uma_vram=2 -btleadv
+revpatch=cpuname,sbvmm ipc_control_port_options=0 -vi2c-force-polling alcid=11 phx780m=1 phx_uma_vram=2 -btleadv
 ```
 
-- Item #84 未改动 `boot-args` 的任何一个字节；该字符串与 `origin/main` `49b0e2c` 的 SHA-256 完全一致。
+- Wave 3 Boot 2 实机验收版移除了 `phxdebug=1`：128→129 in-kernel 选择器启动路径（selector 129+128 bootstrap）是 release 树里唯一的调试入口。当前字符串 SHA-256 为 `beb01e5fbeaa4d5ee3b1e3adfde61a419a855582b438c01287896f65100a22b9`。
 - `-vi2c-force-polling`、`-btleadv` 各出现一次；`alcid=11`、`phx780m=1`、`phx_uma_vram=2` 为当前实机验证值。
-- `csr-active-config = 7F080000`，`SecureBootModel = Disabled`；AMFI 放行由 `NMTrust.kext` 承担，不使用 `AMFIPass.kext` 或 `amfi_get_out_of_my_way` 参数。这是实验性安全放宽，不是生产配置。
+- `csr-active-config = 03080000`（SIP `0x803`，最小放宽），`SecureBootModel = Disabled`；`csr-active-config` 同时列入 `NVRAM/Delete`，确保注入值生效。AMFI 放行由 `NMTrust.kext` 承担，不使用 `AMFIPass.kext` 或 `amfi_get_out_of_my_way` 参数。`NVRAM Protections` 保持启用，Boot 2 实机验证 PASS。
 - `ExtendBTFeatureFlags = True`；`bluetoothExternalDongleFailed` 为 1 个零字节，`bluetoothInternalControllerInfo` 为 14 个零字节。
+
+## CPU 温度/功耗传感器（Wave 3 新增）
+
+| 组件 | 版本 | Bundle ID | 说明 |
+| --- | --- | --- | --- |
+| `SMCPhxSensor.kext` | 1.0.0 | `com.nullarc.SMCPhxSensor` | VirtualSMC 只读插件，UUID `F5883FC8-C8EC-348E-B2BC-789231283CB6`，二进制 SHA-256 `ce02f263…e11bb` |
+
+- 只读契约：镜像内 0 处 `wrmsr`，不写 SMU/MP1 mailbox，不做任何 P-state 或 CPB 写操作。
+- 提供 7 个 AppleSMC 键：`TC0D`/`TC0E`/`TC0F`/`TC0P`（CPU 温度）与 `PCPC`/`PCPT`/`PSTR`（封装功耗）。
+- 加载顺序固定在 `VirtualSMC.kext` 之后、`PhxBringup.kext` 之前；`Arch=x86_64`，`MinKernel`/`MaxKernel` 为空以覆盖全部 Darwin 25 内核。
+- Boot 2 实机确认 7 个键全部在线；`codesign --deep --strict` PASS。
 
 2026-11-04 的 `variants/ax210-tahoe/` 与 `variants/ax210-bluetooth-official/` 是历史单项对照配置，不再是主配置状态；来源、哈希与边界见 [AX210-WIFI.md](AX210-WIFI.md) 和 [AX210-BLUETOOTH.md](AX210-BLUETOOTH.md)。
 
-## SD 读卡器（Item #84 新增）
+## SD 读卡器（Item #84 新增，Wave 3 实机确认可用）
 
 | 组件 | 版本 | Bundle ID | 来源 |
 | --- | --- | --- | --- |
@@ -122,6 +134,7 @@ revpatch=cpuname,sbvmm ipc_control_port_options=0 -vi2c-force-polling phxdebug=1
 - `RealtekCardReaderFriend` 是 Lilu 插件（`OSBundleLibraries.as.vit9696.Lilu >= 1.4.7`），必须排在 `Lilu.kext` 之后；两个 bundle 均为 x86_64（非 fat），依赖公开的 `IOPCIFamily`/`IOStorageFamily`/`IOUSBHostFamily`。
 - macOS 26（Darwin 25）无需任何 boot-arg：v0.9.8 默认使用新的卡信息格式；`-iosdlccd` 仅用于更早的 macOS。其余 `rtsx*` 参数为可选调优，本仓库未添加。
 - 两个 bundle 均未签名（OpenCore 注入，无需签名），`Contents/Resources/LICENSE` 为 BSD 3-Clause。
+- Wave 3 Boot 2 实机验收中 RTS522A 读卡器已加载并可用（`10ec:522a`），不再是“待实机”状态。
 
 ### Code Signing & Security
 

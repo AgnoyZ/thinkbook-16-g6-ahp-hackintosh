@@ -31,6 +31,24 @@ BLUETOOTH_HASHES = {
     'BlueToolFixup-Tahoe.kext/Contents/MacOS/BlueToolFixup': 'f3244382a43866138ff449b14f1e54fb069ad3e4b14cbc753858650efdbbce52',
 }
 
+# Wave 3 Boot 1 & Boot 2 live-verified (2026-12-15) sensor plugin and its
+# read-only contract: zero WRMSR, exactly the seven AppleSMC keys below.
+SMC_PHX_SENSOR_BUNDLE = 'SMCPhxSensor.kext'
+SMC_PHX_SENSOR_HASHES = {
+    'SMCPhxSensor.kext/Contents/Info.plist': '3094c2e5ec02cbd3044872a118fb3544b390d7668a2ed773dd652fb19e4c8d13',
+    'SMCPhxSensor.kext/Contents/MacOS/SMCPhxSensor': 'ce02f26362f8bce5716ee34ff5e59c7edbca7f8ae3a661dadd3ca9cdc00e11bb',
+    'SMCPhxSensor.kext/Contents/_CodeSignature/CodeResources': '6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b',
+}
+SMC_PHX_SENSOR_KEYS = (b'TC0D', b'TC0E', b'TC0F', b'TC0P', b'PCPC', b'PCPT', b'PSTR')
+PHX_BRINGUP_BINARY_SHA256 = '5d56d730cac578781d416a00c01efa30fe8544feb856b9f257b41b2226a288bd'
+
+WAVE3_BOOT_ARGS = (
+    'revpatch=cpuname,sbvmm ipc_control_port_options=0 -vi2c-force-polling '
+    'alcid=11 phx780m=1 phx_uma_vram=2 -btleadv'
+)
+WAVE3_BOOT_ARGS_SHA256 = 'beb01e5fbeaa4d5ee3b1e3adfde61a419a855582b438c01287896f65100a22b9'
+WAVE3_CSR_ACTIVE_CONFIG = b'\x03\x08\x00\x00'  # SIP 0x803
+
 OPENCORE_HASHES = {
     'EFI/BOOT/BOOTx64.efi': 'd0163dfbe5d2ea46aececd7d7349acfa5b75dfed2993e8489816f3dda71914c8',
     'EFI/OC/OpenCore.efi': '9ef21f9d846a992c030fa5858736a6d9efa70a3b4ad88b8d747338bb457b14d4',
@@ -74,6 +92,7 @@ MAIN_BUNDLES = {
     'RealtekCardReaderFriend.kext': ('science.firewolf.rtsf', '1.0.5'),
     'NMTrust.kext': ('com.nullarc.NMTrust', '1.0.0'),
     'VirtualSMC.kext': ('as.vit9696.VirtualSMC', '1.3.9'),
+    SMC_PHX_SENSOR_BUNDLE: ('com.nullarc.SMCPhxSensor', '1.0.0'),
     'PhxBringup.kext': ('org.drip.PhxBringup', '1.0.0'),
     'PhxCPPC.kext': ('org.drip.PhxCPPC', '1.0.2'),
     'AppleALC.kext': ('as.vit9696.AppleALC', '1.9.9'),
@@ -187,6 +206,17 @@ def validate_main_baseline(main, oc):
     assert nvram['bluetoothExternalDongleFailed'] == b'\0'
     assert nvram['bluetoothInternalControllerInfo'] == b'\0' * 14, 'Bluetooth controller NVRAM must be 14 zero bytes'
 
+    # Wave 3 live-verified sensor plugin: directly after VirtualSMC, before
+    # PhxBringup, matching the Boot 2 EFI payload that passed acceptance.
+    sensor = require_enabled(entries, SMC_PHX_SENSOR_BUNDLE)
+    assert sensor['Arch'] == 'x86_64'
+    assert (sensor['MinKernel'], sensor['MaxKernel']) == ('', ''), 'SMCPhxSensor must load on every Darwin 25 kernel'
+    assert sensor['ExecutablePath'] == 'Contents/MacOS/SMCPhxSensor'
+    assert sensor['PlistPath'] == 'Contents/Info.plist'
+    assert sensor['Comment'] == 'Read-only AMD Zen 4 temperature/power sensor plugin for VirtualSMC'
+    assert active.index('VirtualSMC.kext') < active.index(SMC_PHX_SENSOR_BUNDLE) < active.index('PhxBringup.kext'), \
+        'SMCPhxSensor must load after VirtualSMC and before PhxBringup'
+
     for name, (bundle_id, version) in MAIN_BUNDLES.items():
         entry = require_enabled(entries, name)
         info = bundle_info(oc, name)
@@ -242,6 +272,17 @@ def validate_main_baseline(main, oc):
     assert args.count('-btleadv') == 1, 'BTLEAdvFixup boot-arg must be present exactly once'
     for argument in ('alcid=11', 'phx780m=1', 'phx_uma_vram=2'):
         assert argument in args, argument
+    # Wave 3 Boot 2 payload: phxdebug=1 is retired; the in-kernel selector
+    # (129+128 bootstrap) is the only debug path left in the release tree.
+    boot_args = main['NVRAM']['Add'][NVRAM_GUID]['boot-args']
+    assert boot_args == WAVE3_BOOT_ARGS, ('boot-args drifted from the live-verified Wave 3 payload', boot_args)
+    assert hashlib.sha256(boot_args.encode()).hexdigest() == WAVE3_BOOT_ARGS_SHA256, 'boot-args SHA-256 mismatch'
+    assert 'phxdebug=1' not in args, 'phxdebug=1 must stay out of the release baseline'
+    nvram_add = main['NVRAM']['Add'][NVRAM_GUID]
+    assert nvram_add['csr-active-config'] == WAVE3_CSR_ACTIVE_CONFIG, \
+        'csr-active-config must be 0x803 (03080000), not the older 0x7f'
+    assert 'csr-active-config' in main['NVRAM']['Delete'][NVRAM_GUID], \
+        'csr-active-config must be in NVRAM Delete so the injected value wins'
     require_enabled(entries, 'NMTrust.kext')
     assert active.index('Lilu.kext') < active.index('NMTrust.kext'), 'NMTrust must load after Lilu'
     for forbidden in ('amfi=0x80', 'amfi_get_out_of_my_way=0x1', 'amfi_get_out_of_my_way=1', '-amfipassbeta'):
@@ -290,6 +331,26 @@ def validate_card_reader_bundles(oc):
         info = bundle_info(oc, name)
         with (Path(oc) / 'Kexts' / name / 'Contents/MacOS' / info['CFBundleExecutable']).open('rb') as stream:
             assert struct.unpack('<II', stream.read(8)) == (0xFEEDFACF, 0x01000007), ('expected x86_64 Mach-O', name)
+
+
+def validate_phx_sensor_bundles(oc):
+    """Pin the Wave 3 live-verified PhxBringup/SMCPhxSensor binaries and the read-only sensor contract."""
+    for relative, digest in SMC_PHX_SENSOR_HASHES.items():
+        assert hashlib.sha256((Path(oc) / 'Kexts' / relative).read_bytes()).hexdigest() == digest, \
+            ('SMCPhxSensor live-verified hash mismatch', relative)
+    info = bundle_info(oc, SMC_PHX_SENSOR_BUNDLE)
+    assert (info['CFBundleIdentifier'], info['CFBundleVersion']) == ('com.nullarc.SMCPhxSensor', '1.0.0')
+    assert info['OSBundleLibraries']['as.vit9696.VirtualSMC'], 'SMCPhxSensor is a VirtualSMC plugin'
+    assert info['OSBundleLibraries']['as.vit9696.Lilu'], 'SMCPhxSensor requires Lilu'
+    binary = (Path(oc) / 'Kexts' / SMC_PHX_SENSOR_BUNDLE / 'Contents/MacOS/SMCPhxSensor').read_bytes()
+    assert binary.lower().count(b'wrmsr') == 0, 'SMCPhxSensor must never write MSRs'
+    for key in SMC_PHX_SENSOR_KEYS:
+        assert key in binary, ('SMCPhxSensor AppleSMC key missing from image', key.decode())
+    with (Path(oc) / 'Kexts' / SMC_PHX_SENSOR_BUNDLE / 'Contents/MacOS/SMCPhxSensor').open('rb') as stream:
+        assert struct.unpack('<II', stream.read(8)) == (0xFEEDFACF, 0x01000007), 'expected x86_64 Mach-O'
+    bringup = Path(oc) / 'Kexts/PhxBringup.kext/Contents/MacOS/PhxBringup'
+    assert hashlib.sha256(bringup.read_bytes()).hexdigest() == PHX_BRINGUP_BINARY_SHA256, \
+        'PhxBringup binary drifted from the live-verified Wave 3 build (kKextBuild=36)'
 
 
 def validate_ax210_profile(main, profile):
@@ -485,6 +546,7 @@ def validate(root):
     main = load_plist(oc / 'config.plist')
     validate_main_baseline(main, oc)
     validate_card_reader_bundles(oc)
+    validate_phx_sensor_bundles(oc)
     ax210 = load_plist(root / 'variants/ax210-tahoe/config.plist')
     validate_ax210_profile(main, ax210)
     validate_ax210_bundle(oc)
@@ -509,6 +571,8 @@ def validate(root):
         'main_gpu_and_input_stack_valid': True,
         'release_tree_has_no_disabled_entries': True,
         'card_reader_rts522a_valid': True,
+        'smc_phx_sensor_readonly_valid': True,
+        'wave3_boot_args_and_sip_valid': True,
         'ax210_release_hashes_valid': True,
         'ax210_profile_wifi_only': True,
         'official_bluetooth_hashes_valid': True,

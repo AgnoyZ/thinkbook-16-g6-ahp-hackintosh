@@ -1,6 +1,6 @@
 # ThinkBook 16 G6+ AHP 黑苹果实验 EFI
 
-> 状态截至 2026-12-15：`EFI/` 已从 2026-12-02 实机基线升级为 **OpenCore 1.0.8 RELEASE**、关闭调试日志、移除未使用组件并新增 RTS522A 读卡器驱动的清理版（Item #84 Stage 1，仅离线校验，尚未实机复查）。实机验证边界仍按 2026-12-14 验收记录，见 `docs/STATUS.md`。
+> 状态截至 2026-12-15：`EFI/` 为 **Wave 3 Boot 1 & Boot 2 实机验收版**——OpenCore 1.0.8 RELEASE、`Misc.Debug.Target=0`、RTS522A 读卡器、`SMCPhxSensor.kext` CPU 温度/功耗插件；`boot-args` 已去掉 `phxdebug=1`，SIP 收窄为 `0x803`。Boot 2 实机验收零故障、7 个 SMC 键全部在线。详见 `docs/STATUS.md`。
 > 仓库副本已清空全部 SMBIOS 标识（序列号、MLB、UUID、ROM）。部署前必须填写自己的标识，不能原样覆盖个人启动配置。
 > 睡眠/休眠、外接显示、硬件视频编解码、FairPlay 等仍未验证，见“工作与限制”。
 
@@ -13,7 +13,7 @@
 
 ## 目录
 
-- `EFI/`：2026-12-02 实机基线的 OpenCore 1.0.8 RELEASE 清理版（Tahoe 26.7.2 + Radeon 780M NullArc），已脱敏，不含任何禁用 Kernel/ACPI 条目。
+- `EFI/`：Wave 3 Boot 1 & Boot 2 实机验收的 OpenCore 1.0.8 RELEASE 版（Tahoe 26.7.2 + Radeon 780M NullArc + RTS522A 读卡器 + SMCPhxSensor），已脱敏，不含任何禁用 Kernel/ACPI 条目。
 - `variants/`：历史诊断节点与 2026-11-04 AX210 单项对照配置；当前主 EFI 已直接启用 Wi-Fi 和蓝牙，这些目录只作历史参考。
 - `tools/validate_repository.py`：离线 plist、标识、依赖引用、AML 校验和、Mach-O 架构、kext 冲突、固定哈希、OpenCore RELEASE 二进制与仓库卫生检查。
 - `tools/test_validate_repository.py`：上述检查的回归测试。
@@ -39,7 +39,8 @@
 | 键盘 / 触控板 | 实机工作：VoodooPS2 2.3.8 + VoodooI2C 2.9.1 + `SSDT-TPDF` 精确补丁 |
 | USB | 实机工作：USBToolBox + 21LG 13 端口 `UTBMap` + `ItlXhciKick` 1 ms xHCI kick |
 | 电池 / EC / NVMe / 关机 | 实机工作：VirtualSMC、SMCBatteryManager、`SSDT-EC-ThinkBook`、NVMeFix、S5 `_PTS(5)` 补丁 |
-| SD 读卡器 | 待实机：`RealtekCardReader.kext` 0.9.8 + `RealtekCardReaderFriend.kext` 1.0.5（`10ec:522a`），Item #84 新增 |
+| CPU 温度 / 功耗 | 实机工作：`SMCPhxSensor.kext` 1.0.0（`F5883FC8`，0 `wrmsr`），`TC0D/E/F/P` + `PCPC/PCPT/PSTR` 共 7 键在线，Wave 3 Boot 2 验收 |
+| SD 读卡器 | 实机工作：`RealtekCardReader.kext` 0.9.8 + `RealtekCardReaderFriend.kext` 1.0.5（`10ec:522a`），Wave 3 验收 |
 | 睡眠 / 休眠（S3/S0ix） | 未验证 |
 | 外接 HDMI / USB-C 显示 | 未验证 |
 | 硬件视频解码 / 编码（VCN） | 未验证 |
@@ -49,7 +50,7 @@
 
 ## EFI 与 macOS 系统组件边界
 
-**EFI 内（本仓库同步）**：`PhxBringup.kext` 1.0.0（build 36，Item #48 加固版）、`PhxCPPC.kext` 1.0.2（nullarc #21 AMD CPPC/EPP sysctls）、`ThinkBookPanelEDID.kext` 1.0.0（CSO1615 EDID）、`RealtekCardReader.kext` 0.9.8 + `RealtekCardReaderFriend.kext` 1.0.5（RTS522A）、`BrightnessKeys.kext` 1.0.4、`SSDT-PNLF.aml`、`DeviceProperties`（`phx-edid`）以及 `boot-args` 中的 `phxdebug=1 phx780m=1 phx_uma_vram=2`。
+**EFI 内（本仓库同步）**：`PhxBringup.kext` 1.0.0 v2（build 36，UUID `5EB3B80F`，Item #48 加固版）、`SMCPhxSensor.kext` 1.0.0（VirtualSMC 只读 CPU 温度/功耗插件，`F5883FC8`）、`PhxCPPC.kext` 1.0.2（nullarc #21 AMD CPPC/EPP sysctls）、`ThinkBookPanelEDID.kext` 1.0.0（CSO1615 EDID）、`RealtekCardReader.kext` 0.9.8 + `RealtekCardReaderFriend.kext` 1.0.5（RTS522A）、`BrightnessKeys.kext` 1.0.4、`SSDT-PNLF.aml`、`DeviceProperties`（`phx-edid`）以及 `boot-args` 中的 `phx780m=1 phx_uma_vram=2`（Wave 3 起不再含 `phxdebug=1`）。
 
 **不在 EFI 内，必须在 macOS 系统中按 nullarc 指南另行安装**：`PhxAccel.kext`（通过 AuxKC 加载）、`/Library/GPUBundles/NVMTLDriver.bundle`、Mesa RADV Vulkan 库、GPU 固件 / `mesboot`，以及可选的电源持久化 LaunchDaemon `/Library/LaunchDaemons/local.nullarc.phx-power-tune.plist`。
 
@@ -57,7 +58,7 @@
 
 ## 安全边界
 
-当前为 Tahoe + NullArc 实验配置：`csr-active-config=7F080000`、`SecureBootModel=Disabled`，AMFI 放行由 `NMTrust.kext` 的 CDHash 允许清单承担（不再使用 `AMFIPass.kext` 与 `amfi_get_out_of_my_way` 启动参数）。这些设置仍降低系统完整性保护，不能视为安全的日常生产配置。
+当前为 Tahoe + NullArc 实验配置：`csr-active-config=03080000`（SIP `0x803`，Wave 3 实机验证值）、`SecureBootModel=Disabled`，AMFI 放行由 `NMTrust.kext` 的 CDHash 允许清单承担（不再使用 `AMFIPass.kext` 与 `amfi_get_out_of_my_way` 启动参数）。这些设置仍降低系统完整性保护，不能视为安全的日常生产配置。
 
 ## 部署前
 
