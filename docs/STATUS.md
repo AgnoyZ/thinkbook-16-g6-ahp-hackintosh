@@ -8,7 +8,10 @@
 - 编译与字节校验：`iasl 20200925` 编译 **0 Errors / 0 Warnings / 0 Remarks / 0 Optimizations**，AML 425 字节（原 355），`DYTC50W`、校验和为 0；AML 中 17 字节包 `11 00 05 C8 AF 00 00 06 C8 AF 00 00 07 C8 AF 00 00` 逐字节命中，反汇编往返与源等价（`PLVL` 仍在 `Scope` 级、`ALIB(0x0C, PLVL)` 在 `DINI` 内）。
 - 遥测 kext：取 nullarc `smu13-power-leveling` 仓库 `a6ac539`（`kKextBuild=36` 不变）的 `build/v2-private/PhxBringup.kext`；`codesign --verify --deep --strict` PASS，Mach-O UUID `33E38673-3A4D-328C-8141-0CB295334D57`，二进制 SHA-256 `738c8ac7…3ea24e`。该构建只新增只读 `debug.phx_pm_stapm_opn_mw` / `debug.phx_pm_stapm_cur_mw` 两个遥测字段，功率限幅写入路径因 gate 关闭而**未编译进二进制**（无 `powerLimitApply` 符号）。
 - 离线校验：`plutil -lint` OK；OpenCore 1.0.8 `ocvalidate` `No issues found`（exit 0）；`tools/validate_repository.py` 全项通过；`tools/` 回归 37 项（新增 ALIB 包固定测试）、`tests/test_stage_efi_deploy.py` 15 项全部通过；`boot-args` SHA-256 仍为 `beb01e5f…22b9`，SMBIOS/`ROM` 仍为空。
-- 边界：本次仅本地提交，**未推送、未开 PR**；ALIB 45W 限幅与遥测 kext 均为预置状态，**尚未重启验证**；未修改 `/Library/Preferences/local.nullarc.phx-power-tune.conf`。
+- 实机 ESP 预置（2026-12-15，`disk0s1`，无重启）：挂载后新建 `/private/var/db/nullarc-item90-leveling-20261215/`，完整备份 live `PhxBringup.kext`（`5d56d730…a288bd`）、`SSDT-DYTC-50W.aml`（`820a095a…dcec70`）、`config.plist`（`5ee09ef5…315042`）并写入 `MANIFEST.sha256`（`shasum -c` 全部 OK）。随后以遥测版 kext（`738c8ac7…3ea24e`，UUID `33E38673`）替换 `Kexts/PhxBringup.kext`、以 425 字节新表（`c689f091…282d05`）替换 `ACPI/SSDT-DYTC-50W.aml`；两者 `root:wheel` 权限保持，部署副本 `codesign --verify --deep --strict` PASS，`strings` 只含两个 `phx_pm_stapm_*_mw` 遥测符号且 `powerLimitApply` 计数为 0。
+- live 配置未变：`config.plist` 与备份逐字节相同（`cmp` 一致），`boot-args` SHA-256 仍为 `beb01e5f…22b9`，SMBIOS/`ROM` 未触碰，`plutil -lint` 与 `ocvalidate 1.0.8` 均通过。
+- 回滚：`/private/var/db/nullarc-item90-leveling-20261215/rollback-item90.sh`（root、`bash -n` 通过）先校验 `MANIFEST.sha256`，再恢复两个原件与 `config.plist`（live 配置与备份不符时需 `--force`），最后干净卸载。
+- 边界：本次仅本地提交，**未推送、未开 PR**；ALIB 45W 限幅与遥测 kext 均为预置状态，**尚未重启验证**；`disk0s1` 已干净卸载（`Mounted: No`），未改 NVRAM、未修改 `/Library/Preferences/local.nullarc.phx-power-tune.conf`。
 
 ## 2026-12-15：Darwin 开机 50W DUAP 解锁（实机重启验证通过，Fn+Q 已按 Plan A 退役）
 
