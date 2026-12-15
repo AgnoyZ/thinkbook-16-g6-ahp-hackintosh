@@ -1,5 +1,15 @@
 # 测试记录
 
+## 2026-12-15：Darwin DYTC 开机 50W + Fn+Q 三档循环（离线准备，未重启）
+
+- 目标：绕过 macOS 无 Lenovo ITS 服务时 BIOS 默认 `ITSM=0x00`（`DUAT`，16" AC SPL 26W）导致的 SMU13 降频（545 MHz / 400 MHz memclk），并恢复 `Fn+Q` 三档性能切换。
+- 固件契约（`acpi-review/` 44 张 AML 表复核）：`\_SB.PCI0._INI` 调用 `^LPC0.EC0.VPC0.DINI()`；Lenovo SSDT `CB-01   ` 的 `DINI` 依据 `ITSM` 初始化，`DYTC` 为原生 v5 处理入口（`0x000FB001` 清 MMC `0x0800`；`0x00105001` → `ITSM=0x05` DUAP 50W；`0x0012B001` → `DUPF` 65W；`0x0013B001` → `DUBT` 22W）；`EC0._Q3E` 为 Fn+Q EC Query。
+- 新增 `EFI/OC/ACPI/SSDT-DYTC-FnQ.dsl`/`.aml`（OEM Table `TB21`/`DYTCFNQ`）：`DINI` 先调用改名后的 `XINI`，Darwin 下再执行 `DYTC(0x000FB001)` + `DYTC(0x00105001)`（开机 DUAP 50W）；`_Q3E` 为 Serialized，按根 `ITSM` 循环 `0x05→0x0012B001`、`0x15→0x0013B001`，其余走 `0x000FB001`+`0x00105001`；非 Darwin 回落 `XQ3E`。
+- 编译与字节校验：`iasl 20200925` 编译 **0 Errors / 0 Warnings / 0 Remarks / 0 Optimizations**，AML 674 字节、`DYTCFNQ`、校验和为 0；反汇编往返与源等价。两条 Find 模式在全部 44 张固件 AML 中均仅命中 `SSDT-1.aml` 1 次（`DINI @0x250e`, flags `0x08` Serialized；`_Q3E @0xc34d`, flags `0x00`），且只有方法名字节不同。
+- 配置：`ACPI/Add` 追加 `SSDT-DYTC-FnQ.aml`；`ACPI/Patch` 追加两条 `TableSignature=SSDT`、`OemTableId=CB-01   `、`TableLength=50186`、`Count=1` 的精确重命名（`DINI→XINI`、`_Q3E→XQ3E`）。`boot-args` SHA-256 仍为 `beb01e5f…22b9`，SMBIOS/`ROM` 仍为空。
+- 离线校验：`plutil -lint` OK；OpenCore 1.0.8 `ocvalidate` `No issues found`（exit 0）；`tools/validate_repository.py` 全项通过（新增 `dytc_fnq_thermal_bridge_valid`）；`tools/` 回归 35 项通过。
+- 边界：未重启、未推送、未创建 PR；`disk0s1` 部署与回滚脚本状态见提交说明。50W/65W/22W 实际功耗、Fn+Q 档位与 DSDT `_INI` 执行顺序仍待实机重启验证。
+
 ## 2026-12-15：Wave 3 Boot 1 & Boot 2 实机验收（100% 通过，已同步仓库）
 
 - 目标：把 2026-12-15 的 Wave 3 Boot 1/Boot 2 实机验证状态同步进仓库：更新 `PhxBringup`/`SMCPhxSensor` 二进制、去掉 `phxdebug=1`、收窄 SIP、记录 7 个 SMC 键与读卡器实机结果。

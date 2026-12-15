@@ -2,6 +2,7 @@
 
 > 状态截至 2026-12-15：`EFI/` 为 **Wave 3 Boot 1 & Boot 2 实机验收版**——OpenCore 1.0.8 RELEASE、`Misc.Debug.Target=0`、RTS522A 读卡器、`SMCPhxSensor.kext` CPU 温度/功耗插件；`boot-args` 已去掉 `phxdebug=1`，SIP 收窄为 `0x803`。Boot 2 实机验收零故障、7 个 SMC 键全部在线。详见 `docs/STATUS.md`。
 > 仓库副本已清空全部 SMBIOS 标识（序列号、MLB、UUID、ROM）。部署前必须填写自己的标识，不能原样覆盖个人启动配置。
+> 本分支另含 Darwin 专用的 `SSDT-DYTC-FnQ`（开机 50W DUAP + Fn+Q 三档 DYTC 循环）与两条精确 SSDT 重命名补丁；离线校验通过，尚未实机重启验证。
 > 睡眠/休眠、外接显示、硬件视频编解码、FairPlay 等仍未验证，见“工作与限制”。
 
 ## 设备与系统
@@ -14,6 +15,7 @@
 ## 目录
 
 - `EFI/`：Wave 3 Boot 1 & Boot 2 实机验收的 OpenCore 1.0.8 RELEASE 版（Tahoe 26.7.2 + Radeon 780M NullArc + RTS522A 读卡器 + SMCPhxSensor），已脱敏，不含任何禁用 Kernel/ACPI 条目。
+- `EFI/OC/ACPI/SSDT-DYTC-FnQ.dsl` / `.aml`：Darwin 专用 DYTC 桥——开机进入 `DUAP`（AC 50W SPL / 50W sPPT / 65W fPPT），`Fn+Q` 按 `DUAP 50W → DUPF 65W → DUBT 22W` 三档循环；复用固件原生 `VPC0.DYTC`，不直接写 EC。必须配合 `config.plist` 中两条 `TableSignature=SSDT`、`OemTableId=CB-01   ` 的精确重命名补丁。
 - `variants/`：历史诊断节点与 2026-11-04 AX210 单项对照配置；当前主 EFI 已直接启用 Wi-Fi 和蓝牙，这些目录只作历史参考。
 - `tools/validate_repository.py`：离线 plist、标识、依赖引用、AML 校验和、Mach-O 架构、kext 冲突、固定哈希、OpenCore RELEASE 二进制与仓库卫生检查。
 - `tools/test_validate_repository.py`：上述检查的回归测试。
@@ -40,6 +42,7 @@
 | USB | 实机工作：USBToolBox + 21LG 13 端口 `UTBMap` + `ItlXhciKick` 1 ms xHCI kick |
 | 电池 / EC / NVMe / 关机 | 实机工作：VirtualSMC、SMCBatteryManager、`SSDT-EC-ThinkBook`、NVMeFix、S5 `_PTS(5)` 补丁 |
 | CPU 温度 / 功耗 | 实机工作：`SMCPhxSensor.kext` 1.0.0（`F5883FC8`，0 `wrmsr`），`TC0D/E/F/P` + `PCPC/PCPT/PSTR` 共 7 键在线，Wave 3 Boot 2 验收 |
+| 性能模式 / Fn+Q | 待实机验证：`SSDT-DYTC-FnQ` 开机 `DUAP` 50W、`Fn+Q` 50W→65W→22W 循环；已离线编译并打包进 config，尚未重启验证 |
 | SD 读卡器 | 实机工作：`RealtekCardReader.kext` 0.9.8 + `RealtekCardReaderFriend.kext` 1.0.5（`10ec:522a`），Wave 3 验收 |
 | 睡眠 / 休眠（S3/S0ix） | 未验证 |
 | 外接 HDMI / USB-C 显示 | 未验证 |
