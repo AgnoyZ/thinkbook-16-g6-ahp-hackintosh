@@ -72,6 +72,14 @@ Wi-Fi/蓝牙/boot-args 变更，但在下列 GPU/USB 项上仍存在历史漂移
 本目录 `config.plist` 已按仓库惯例清除 `SystemSerialNumber`/`SystemUUID`/`MLB`/`ROM`；
 部署副本必须填写自己的 SMBIOS 标识。
 
+## Item #84（2026-12-15）后的组件变化
+
+仓库主基线已升级为 OpenCore 1.0.8 RELEASE 并移除了 build34 诊断组件。本目录 `config.plist` 同步删除了
+`SSDT-BFCOPY.aml` 条目、`MOVE → XOVE` build34 DSDT patch 与 `phx-legacy-boot` 设备属性（`PhxBringup` v2 与
+`PhxAccel` 均不读取它们），与主配置的 ACPI/DeviceProperties 保持一致；其余实验差异（ForbiddenItlwm、
+BTLEAdvFixup、boot-args）保持不变。历史验收记录中的 `OpenCore 1.0.8 DEBUG ocvalidate` 指 2026-12-14 当时的构建；
+当前离线校验请使用 1.0.8 RELEASE 自带的同版本 `ocvalidate`。
+
 ## 回退
 
 测试前请完整备份个人 EFI。部署异常时优先用个人完整 EFI 还原；Stage 1 另备有一键回滚脚本说明见

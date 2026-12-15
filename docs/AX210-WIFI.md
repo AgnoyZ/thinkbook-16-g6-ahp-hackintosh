@@ -105,6 +105,8 @@ git diff --check
 
 OpenCore 虽带 `DBG-XXX-YYYY-MM-DD` 字符串，但不能仅凭这个字符串判断为自定义版本：本次下载[官方 OpenCore 1.0.8 DEBUG 包](https://github.com/acidanthera/OpenCorePkg/releases/tag/1.0.8)逐字节比对，确认仓库 `EFI/OC/OpenCore.efi` 与包内 `X64/EFI/OC/OpenCore.efi` 完全一致，SHA-256 为 `11ba0b763d765fb82187214d1fa2ee5a9330f851461c12e34d532b7b91097875`。使用同包的 `Utilities/ocvalidate/ocvalidate.exe` 校验主配置和 AX210 实验配置，均报告 `No issues found`，属于版本匹配的 ocvalidate 检查。工具与下载包未加入 EFI 或仓库。
 
+> 2026-12-15（Item #84）更新：仓库已把上面这套 1.0.8 **DEBUG** 二进制替换为官方 **RELEASE** 构建（`OpenCore-1.0.8-RELEASE.zip`），`OpenCore.efi` 当前 SHA-256 为 `9ef21f9d…b14d4`。上述 DEBUG 比对与哈希只描述 2026-12-02 的历史状态。`AirportItlwm-Tahoe.kext` 文件仍保留在 `EFI/OC/Kexts/` 供 `variants/ax210-tahoe` 历史配置使用，但已从主配置移除。
+
 上述均为离线验证；未执行本机启动、实际网卡识别、联网或睡眠测试。
 
 分享结果时隐去序列号、UUID、ROM、MAC、SSID、IP 及凭据；不要把原始诊断或个人 EFI 上传仓库。

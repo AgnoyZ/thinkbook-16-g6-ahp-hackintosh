@@ -2,14 +2,15 @@
 from copy import deepcopy
 from pathlib import Path
 import plistlib
+import shutil
 import tempfile
 import unittest
 
 from validate_repository import (
     AX210_BUNDLE, FORBIDDEN_WIFI_BUNDLE, check_identifiers, check_repository_hygiene, kernel_range,
     validate, validate_ax210_bundle, validate_ax210_profile,
-    validate_bluetooth_bundles, validate_bluetooth_profile, validate_kext_conflicts,
-    validate_main_baseline,
+    validate_bluetooth_bundles, validate_bluetooth_profile, validate_card_reader_bundles,
+    validate_kext_conflicts, validate_main_baseline,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,9 +56,52 @@ class RepositoryBaselineTests(unittest.TestCase):
 
     def test_main_baseline_rejects_missing_acpi_patch(self):
         config = deepcopy(self.main)
-        config['ACPI']['Patch'] = [p for p in config['ACPI']['Patch'] if not p['Enabled']][:2]
+        config['ACPI']['Patch'] = [p for p in config['ACPI']['Patch'] if p['Enabled']][:1]
         with self.assertRaises(AssertionError):
             validate_main_baseline(config, self.oc)
+
+    def test_main_baseline_rejects_disabled_kernel_entry(self):
+        config = deepcopy(self.main)
+        entry = deepcopy(next(e for e in config['Kernel']['Add'] if e['BundlePath'] == 'Lilu.kext'))
+        entry['BundlePath'] = 'ProbeOnly.kext'
+        entry['Enabled'] = False
+        config['Kernel']['Add'].append(entry)
+        with self.assertRaisesRegex(AssertionError, 'disabled kernel entries'):
+            validate_main_baseline(config, self.oc)
+
+    def test_main_baseline_rejects_retired_kernel_entry(self):
+        config = deepcopy(self.main)
+        entry = deepcopy(next(e for e in config['Kernel']['Add'] if e['BundlePath'] == 'Lilu.kext'))
+        entry['BundlePath'] = 'AMFIPass.kext'
+        config['Kernel']['Add'].append(entry)
+        with self.assertRaisesRegex(AssertionError, 'retired kernel entry'):
+            validate_main_baseline(config, self.oc)
+
+    def test_main_baseline_rejects_debug_logging(self):
+        for field, value in (('Target', 65), ('AppleDebug', True), ('ApplePanic', True)):
+            with self.subTest(field=field):
+                config = deepcopy(self.main)
+                config['Misc']['Debug'][field] = value
+                with self.assertRaises(AssertionError):
+                    validate_main_baseline(config, self.oc)
+
+    def test_main_baseline_rejects_legacy_gpu_property(self):
+        config = deepcopy(self.main)
+        config['DeviceProperties']['Add']['PciRoot(0x1)/Pci(0x8,0x1)/Pci(0x0,0x0)'] = {'phx-legacy-boot': b'\x01'}
+        with self.assertRaisesRegex(AssertionError, 'phx-legacy-boot'):
+            validate_main_baseline(config, self.oc)
+
+    def test_card_reader_bundles_are_pinned(self):
+        validate_card_reader_bundles(self.oc)
+        with tempfile.TemporaryDirectory() as directory:
+            oc = Path(directory)
+            source = self.oc / 'Kexts'
+            shutil.copytree(source / 'RealtekCardReader.kext', oc / 'Kexts/RealtekCardReader.kext')
+            shutil.copytree(source / 'RealtekCardReaderFriend.kext', oc / 'Kexts/RealtekCardReaderFriend.kext')
+            validate_card_reader_bundles(oc)
+            (oc / 'Kexts/RealtekCardReaderFriend.kext/Contents/MacOS/RealtekCardReaderFriend').write_bytes(b'x')
+            with self.assertRaisesRegex(AssertionError, 'release hash mismatch'):
+                validate_card_reader_bundles(oc)
 
 
 class RepositoryHygieneTests(unittest.TestCase):
@@ -124,12 +168,18 @@ class AX210ValidationTests(unittest.TestCase):
             kernel_range(entry)
 
     def test_duplicate_id_detected_across_different_folder_names(self):
-        old = deepcopy(self.wifi())
-        old['BundlePath'] = 'AirportItlwm.kext'
-        with self.assertRaisesRegex(AssertionError, 'overlapping bundle ID'):
-            validate_kext_conflicts(ROOT / 'EFI/OC', [self.wifi(), old])
-        old['MinKernel'], old['MaxKernel'] = '23.0.0', '23.99.99'
-        validate_kext_conflicts(ROOT / 'EFI/OC', [self.wifi(), old])
+        with tempfile.TemporaryDirectory() as directory:
+            oc = Path(directory)
+            entries = []
+            for name in ('AirportItlwm-A.kext', 'AirportItlwm-B.kext'):
+                write_kext(oc, name, 'com.zxystd.AirportItlwm')
+                entry = deepcopy(self.wifi())
+                entry['BundlePath'] = name
+                entries.append(entry)
+            with self.assertRaisesRegex(AssertionError, 'overlapping bundle ID'):
+                validate_kext_conflicts(oc, entries)
+            entries[1]['MinKernel'], entries[1]['MaxKernel'] = '23.0.0', '23.99.99'
+            validate_kext_conflicts(oc, entries)
 
     def test_airport_and_standalone_itlwm_conflict(self):
         with tempfile.TemporaryDirectory() as directory:

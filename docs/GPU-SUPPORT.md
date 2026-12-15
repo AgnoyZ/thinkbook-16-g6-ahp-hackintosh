@@ -17,13 +17,12 @@
 
 | 组件 | 版本/说明 |
 | --- | --- |
-| `PhxBringup.kext` | 1.0.0，build 34 `E3`，UUID `4A5DC6E3` |
-| `PhxCPPC.kext` | 1.0.2，nullarc #21 AMD CPPC/EPP sysctls，UUID `C21B84A9` |
+| `PhxBringup.kext` | 1.0.0，build 36（Item #48 加固版），`kKextBuild=36` |
+| `PhxCPPC.kext` | 1.0.2，nullarc #21 AMD CPPC/EPP sysctls |
 | `ThinkBookPanelEDID.kext` | 1.0.0，CSO1615 EDID |
 | `BrightnessKeys.kext` | 1.0.4 |
 | `SSDT-PNLF.aml` | 背光设备 |
-| `SSDT-BFCOPY.aml` + build34 ACPI patch | 局部日志缓冲区复制 |
-| `DeviceProperties` | `phx-edid`、`phx-legacy-boot` |
+| `DeviceProperties` | `phx-edid`（`phx-legacy-boot` 已于 Item #84 移除：`PhxBringup` v2 与 `PhxAccel` 都不读取它） |
 | `boot-args` | `phxdebug=1 phx780m=1 phx_uma_vram=2` |
 
 ### macOS 系统/用户态组件（不在 EFI 内）
