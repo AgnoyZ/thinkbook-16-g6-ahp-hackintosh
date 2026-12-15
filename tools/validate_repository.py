@@ -41,7 +41,15 @@ SMC_PHX_SENSOR_HASHES = {
     'SMCPhxSensor.kext/Contents/_CodeSignature/CodeResources': '6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b',
 }
 SMC_PHX_SENSOR_KEYS = (b'TC0D', b'TC0E', b'TC0F', b'TC0P', b'PCPC', b'PCPT', b'PSTR')
-PHX_BRINGUP_BINARY_SHA256 = '5d56d730cac578781d416a00c01efa30fe8544feb856b9f257b41b2226a288bd'
+
+# Item #90 live baseline (2026-12-15): the boot EFI carries the SMU13 STAPM
+# telemetry build, not the Wave 3 build 36 image. Same kKextBuild=36 driver,
+# plus two read-only sysctls; the gated power-limit transmit path is not
+# compiled in at all, so `powerLimitApply` must stay absent from the image.
+PHX_BRINGUP_BINARY_SHA256 = '738c8ac782b5895090c6cea75b000b29fc2a7b9bcf3c193e0ac7bbf0f43ea24e'
+PHX_BRINGUP_INFO_PLIST_SHA256 = 'ed2932efc0bec7ed2cf3610802d549a8e7bc8eccc576d23d3b949a83e8f26070'
+PHX_BRINGUP_CODE_RESOURCES_SHA256 = '6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b'
+PHX_BRINGUP_TELEMETRY_SYMBOLS = (b'phx_pm_stapm_opn_mw', b'phx_pm_stapm_cur_mw')
 
 WAVE3_BOOT_ARGS = (
     'revpatch=cpuname,sbvmm ipc_control_port_options=0 -vi2c-force-polling '
@@ -154,6 +162,13 @@ DYTC_DINI_REPLACE = bytes.fromhex('144f1558494e4908')
 DYTC_Q3E_FIND = bytes.fromhex('141a5f51334500')
 DYTC_Q3E_REPLACE = bytes.fromhex('141a5851334500')
 DYTC_SSDT_TABLE_LENGTH = 50186
+
+# Item #90: the boot path also levels SMU13 to 45 W through this machine's own
+# firmware \_SB.ALIB(0x0C) packet handler (SSDT-5 "CB-01   " A032/A018). The
+# packet is 0x11 bytes: {0x05,0x06,0x07} = STAPM/fPPT/sPPT, each 0xAFC8
+# (45000 mW) little endian, 5 W under the EC DUAP 50 W wall.
+DYTC_ALIB_PACKET = bytes.fromhex('110005c8af000006c8af000007c8af0000')
+DYTC_ALIB_LEVEL_MW = 45000
 
 
 def load_plist(path):
@@ -379,7 +394,19 @@ def validate_phx_sensor_bundles(oc):
         assert struct.unpack('<II', stream.read(8)) == (0xFEEDFACF, 0x01000007), 'expected x86_64 Mach-O'
     bringup = Path(oc) / 'Kexts/PhxBringup.kext/Contents/MacOS/PhxBringup'
     assert hashlib.sha256(bringup.read_bytes()).hexdigest() == PHX_BRINGUP_BINARY_SHA256, \
-        'PhxBringup binary drifted from the live-verified Wave 3 build (kKextBuild=36)'
+        'PhxBringup binary drifted from the live-verified Item #90 telemetry build (UUID 33E38673)'
+    for relative, digest in (
+        ('PhxBringup.kext/Contents/Info.plist', PHX_BRINGUP_INFO_PLIST_SHA256),
+        ('PhxBringup.kext/Contents/_CodeSignature/CodeResources', PHX_BRINGUP_CODE_RESOURCES_SHA256),
+    ):
+        assert hashlib.sha256((Path(oc) / 'Kexts' / relative).read_bytes()).hexdigest() == digest, \
+            ('PhxBringup bundle hash mismatch', relative)
+    # Read-only telemetry contract: the two STAPM sysctls ship, the gated
+    # power-limit transmit path does not.
+    image = bringup.read_bytes()
+    for symbol in PHX_BRINGUP_TELEMETRY_SYMBOLS:
+        assert symbol in image, ('PhxBringup telemetry sysctl missing from image', symbol.decode())
+    assert b'powerLimitApply' not in image, 'the gated power-limit transmit path must not be compiled in'
 
 
 def validate_dytc_50w_table(oc):
@@ -397,11 +424,25 @@ def validate_dytc_50w_table(oc):
     # DYTC command DWORDs, little endian: clear MMC override, then DUAP 50 W.
     for command in ('01b00f00', '01501000'):
         assert bytes.fromhex(command) in data, ('SSDT-DYTC-50W.aml missing DYTC command', command)
+    # Item #90: the exact ALIB(0x0C) 45 W packet must be byte-identical in the
+    # AML, and the leveling must sit 5 W below the EC DUAP 50 W wall.
+    assert DYTC_ALIB_PACKET in data, 'SSDT-DYTC-50W.aml missing the ALIB(0x0C) 45 W packet'
+    assert b'ALIB' in data and b'PLVL' in data, 'SSDT-DYTC-50W.aml missing the ALIB call or its packet name'
+    for tag, value in ((b'\x05', DYTC_ALIB_LEVEL_MW), (b'\x06', DYTC_ALIB_LEVEL_MW), (b'\x07', DYTC_ALIB_LEVEL_MW)):
+        assert value.to_bytes(4, 'little') in DYTC_ALIB_PACKET, ('ALIB tag missing its 45 W value', tag)
     source = dsl.read_text(encoding='utf-8')
     assert '_OSI ("Darwin")' in source
     assert 'Serialized' in source
     for command in ('0x000FB001', '0x00105001'):
         assert command in source, ('SSDT-DYTC-50W.dsl missing DYTC command', command)
+    assert 'External (_SB_.ALIB, MethodObj)' in source, 'SSDT-DYTC-50W.dsl must declare \\_SB.ALIB externally'
+    assert '\\_SB.ALIB (0x0C, PLVL)' in source, 'SSDT-DYTC-50W.dsl must call ALIB(0x0C, PLVL)'
+    # The packet must be a scope-level Name, not a per-call object inside the
+    # Serialized method (that placement compiles with an iasl Remark 2173).
+    assert re.search(r'Name \(PLVL, Buffer \(0x11\)', source), 'PLVL must stay a 0x11-byte named buffer'
+    method = source[source.index('Method (DINI'):]
+    assert 'Name (PLVL' not in method, 'PLVL must be declared at scope level, not inside DINI'
+    assert DYTC_ALIB_LEVEL_MW < 50000, 'ALIB leveling must stay below the EC DUAP 50 W wall'
     # Only the boot-time DUAP unlock ships; no DUPF/DUBT Fn+Q transitions.
     # Comments are stripped first so the history note may name the retired path.
     code = re.sub(r'/\*.*?\*/', '', source, flags=re.S)

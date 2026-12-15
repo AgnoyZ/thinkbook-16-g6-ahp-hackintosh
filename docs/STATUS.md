@@ -1,5 +1,30 @@
 # 测试记录
 
+## 2026-12-15：Item #90 实机基线（重启验证通过，已同步仓库）
+
+- 目标：确认 `SSDT-DYTC-50W`（425 字节，`ALIB(0x0C)` 45W 限幅）与遥测版 `PhxBringup.kext`（UUID `33E38673`）在实机重启后为可用基线，并把该基线同步进仓库。
+- 实机环境：ThinkBook 16 G6+ AHP（`21LG`），Ryzen 7 8845H，macOS Tahoe 26.7.2（`25G332`）/ Darwin 25.6.0，OpenCore 1.0.8 RELEASE，AC 供电。
+- 电源调优：`/Library/Preferences/local.nullarc.phx-power-tune.conf` 为 `PM_CG=1`、`PM_MODE=1`、`PM_GFX_MIN=0`、`CPPC_BOOST=1`、`CPPC_MAX=160`、`CPPC_EPP=160`；`debug.phx_cppc_boost=1`、`phx_cppc_max=160`、`phx_cppc_epp=160` 与配置一致。
+- 实机结果（机主确认）：持续 50W，全核 4.14–4.17 GHz，`CPPC_BOOST=1` 下**未出现 545 MHz 迟滞悬崖**——45W 的 SMU13 限幅在 EC 50W 墙之前接管了多核突发。
+- 本次复核（开机约 13 分钟、AC 供电）：`kextstat` 显示 `org.drip.PhxBringup (1.0.0)` UUID `33E38673-3A4D-328C-8141-0CB295334D57` 已加载；`debug.phx_pm_stapm_opn_mw = 54`（该字段名带 `_mw`，实际按**瓦特**读取，见下），`phx_pm_stapm_cur_mw` 在 17–26 间浮动；`debug.phx_pm_state=1`、`phx_pm_target=50`、`phx_pm_gfxclk=800`、`phx_hang_kills=0`；`pmset -g therm` 无任何温度/性能告警记录。
+- 遥测字段语义：`debug.phx_pm_stapm_opn_mw` / `debug.phx_pm_stapm_cur_mw` 读取 `SmuMetrics_t.StapmOpnLimit`（+88）/ `StapmCurrentLimit`（+90）。名字里的 `_mw` 后缀为保持 kext UUID 不变而保留，**实际单位是瓦特**：50W 持续限幅下 `opn` 读到 54、`cur` 读到 50，而同结构里的 `CurrentSocketPower` 是数万（mW）。按瓦特读，不要当毫瓦。
+- 仓库同步：`EFI/OC/Kexts/PhxBringup.kext` 换为 `738c8ac7…3ea24e`（UUID `33E38673`，`codesign --verify --deep --strict` PASS）；`tools/validate_repository.py` 固定该二进制的 SHA-256、`Info.plist`、`CodeResources`，并要求镜像内出现两个 `phx_pm_stapm_*` 符号且**不出现** `powerLimitApply`（gate 关闭，写入路径未编译）。
+- 离线校验：`plutil -lint` OK；`ocvalidate 1.0.8` `No issues found`；`tools/validate_repository.py` 全项通过；`tools/` 回归 37 项、`tests/` 15 项全部通过；`boot-args` SHA-256 仍为 `beb01e5f…22b9`，SMBIOS/`ROM` 仍为空。
+- 边界：本次未改 `disk0s1`（实机 ESP 在上一阶段已同步并验证），未改 NVRAM，未修改 `/Library/Preferences/local.nullarc.phx-power-tune.conf`。
+
+## 2026-12-15：Item #90 Stage 2——ALIB(0x0C) 45W SMU13 限幅 + 遥测 kext 预置（未重启、未推送）
+
+- 目标：在保留 `DUAP` 50W EC 墙的前提下，用本机固件原生 `\_SB.ALIB(0x0C)` 包把 SMU13 的 `STAPM = fPPT = sPPT = 45000 mW` 拉低 5W，让 `CPPC_BOOST=1` 的多核突发先被 SMU13 平滑限幅，不去触发 EC 50W 墙的 545 MHz 迟滞悬崖；同时部署只读遥测版 `PhxBringup.kext`。
+- 固件契约复核（`acpi-review/`）：`SSDT-5.aml`（`CB-01   `，33814 字节）的 `\_SB.ALIB`（`Method (ALIB, 2, NotSerialized)`）在 `Arg0 == 0x0C` 分支调用 `A032 (Arg1)`；`A032` 以 `{tag, u32}` 列表遍历，tag `0x05/0x06/0x07` 分别经 `A018` 写入 SMU13 的 STAPM/fPPT/sPPT。OEM 自身 `TCAM()`→`DUAP()` 在 AC 下也用 `STAPM = 0xAFC8`（45000 mW），因此 45W 取值与 OEM 表一致，不是新常量。
+- 表改动：`SSDT-DYTC-50W.dsl` 增加 `External (_SB_.ALIB, MethodObj)`，在 `Scope (\_SB.PCI0.LPC0.EC0.VPC0)` 下新增 **scope 级** `Name (PLVL, Buffer (0x11))`（`0x11,0x00` + 三组 `tag,0xC8,0xAF,0x00,0x00`），`DINI` 在 `DYTC(0x000FB001)`、`DYTC(0x00105001)` 之后以 `If (CondRefOf (\_SB.ALIB))` 守卫调用 `\_SB.ALIB (0x0C, PLVL)`。`Name` 放在方法内会触发 iasl Remark 2173（方法内建命名对象低效），故置于 scope 级。
+- 编译与字节校验：`iasl 20200925` 编译 **0 Errors / 0 Warnings / 0 Remarks / 0 Optimizations**，AML 425 字节（原 355），`DYTC50W`、校验和为 0；AML 中 17 字节包 `11 00 05 C8 AF 00 00 06 C8 AF 00 00 07 C8 AF 00 00` 逐字节命中，反汇编往返与源等价（`PLVL` 仍在 `Scope` 级、`ALIB(0x0C, PLVL)` 在 `DINI` 内）。
+- 遥测 kext：取 nullarc `smu13-power-leveling` 仓库 `a6ac539`（`kKextBuild=36` 不变）的 `build/v2-private/PhxBringup.kext`；`codesign --verify --deep --strict` PASS，Mach-O UUID `33E38673-3A4D-328C-8141-0CB295334D57`，二进制 SHA-256 `738c8ac7…3ea24e`。该构建只新增只读 `debug.phx_pm_stapm_opn_mw` / `debug.phx_pm_stapm_cur_mw` 两个遥测字段，功率限幅写入路径因 gate 关闭而**未编译进二进制**（无 `powerLimitApply` 符号）。
+- 离线校验：`plutil -lint` OK；OpenCore 1.0.8 `ocvalidate` `No issues found`（exit 0）；`tools/validate_repository.py` 全项通过；`tools/` 回归 37 项（新增 ALIB 包固定测试）、`tests/test_stage_efi_deploy.py` 15 项全部通过；`boot-args` SHA-256 仍为 `beb01e5f…22b9`，SMBIOS/`ROM` 仍为空。
+- 实机 ESP 预置（2026-12-15，`disk0s1`，无重启）：挂载后新建 `/private/var/db/nullarc-item90-leveling-20261215/`，完整备份 live `PhxBringup.kext`（`5d56d730…a288bd`）、`SSDT-DYTC-50W.aml`（`820a095a…dcec70`）、`config.plist`（`5ee09ef5…315042`）并写入 `MANIFEST.sha256`（`shasum -c` 全部 OK）。随后以遥测版 kext（`738c8ac7…3ea24e`，UUID `33E38673`）替换 `Kexts/PhxBringup.kext`、以 425 字节新表（`c689f091…282d05`）替换 `ACPI/SSDT-DYTC-50W.aml`；两者 `root:wheel` 权限保持，部署副本 `codesign --verify --deep --strict` PASS，`strings` 只含两个 `phx_pm_stapm_*_mw` 遥测符号且 `powerLimitApply` 计数为 0。
+- live 配置未变：`config.plist` 与备份逐字节相同（`cmp` 一致），`boot-args` SHA-256 仍为 `beb01e5f…22b9`，SMBIOS/`ROM` 未触碰，`plutil -lint` 与 `ocvalidate 1.0.8` 均通过。
+- 回滚：`/private/var/db/nullarc-item90-leveling-20261215/rollback-item90.sh`（root、`bash -n` 通过）先校验 `MANIFEST.sha256`，再恢复两个原件与 `config.plist`（live 配置与备份不符时需 `--force`），最后干净卸载。
+- 边界：本阶段仅本地提交，**未推送、未开 PR**；ALIB 45W 限幅与遥测 kext 当时为预置状态，随后已由上方 2026-12-15「Item #90 实机基线」条目确认重启验证通过；`disk0s1` 已干净卸载（`Mounted: No`），未改 NVRAM、未修改 `/Library/Preferences/local.nullarc.phx-power-tune.conf`。
+
 ## 2026-12-15：Darwin 开机 50W DUAP 解锁（实机重启验证通过，Fn+Q 已按 Plan A 退役）
 
 - 目标：绕过 macOS 无 Lenovo ITS 服务时 BIOS 默认 `ITSM=0x00`（`DUAT`，16" AC SPL 26W）导致的 SMU13 降频（545 MHz / 400 MHz memclk）。

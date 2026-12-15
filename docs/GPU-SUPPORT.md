@@ -2,7 +2,7 @@
 
 ## 2026-12-15：Wave 3 实机验收（延续 2026-12-02 Radeon 780M NullArc 加速现状）
 
-本机 Lenovo ThinkBook 16 G6+ AHP（`21LG`，Ryzen 7 8845H，Radeon 780M `1002:1900` rev `0x00cc`）已安装并运行 macOS Tahoe 26.7.2（Build `25G332`，Darwin 25.6.0）。2026-12-15 Wave 3 Boot 1/Boot 2 实机验收使用 nullarc 的 `PhxBringup.kext` 1.0.0 v2（`kKextBuild=36`，UUID `5EB3B80F-23ED-30E9-8E49-16A7509C5C12`，二进制 SHA-256 `5d56d730…a288bd`）与 `PhxCPPC.kext` 1.0.2（nullarc #21 AMD CPPC/EPP sysctls，UUID `C21B84A9`），并在 macOS 侧安装 NullArc 用户态组件后取得以下实机状态。
+本机 Lenovo ThinkBook 16 G6+ AHP（`21LG`，Ryzen 7 8845H，Radeon 780M `1002:1900` rev `0x00cc`）已安装并运行 macOS Tahoe 26.7.2（Build `25G332`，Darwin 25.6.0）。2026-12-15 Wave 3 Boot 1/Boot 2 实机验收使用 nullarc 的 `PhxBringup.kext` 1.0.0 v2（`kKextBuild=36`）；Item #90 起 EFI 内替换为同 build 的遥测镜像 UUID `33E38673-3A4D-328C-8141-0CB295334D57`（二进制 SHA-256 `738c8ac7…3ea24e`，仅新增两个只读 SMU13 STAPM sysctl），并与 `PhxCPPC.kext` 1.0.2（nullarc #21 AMD CPPC/EPP sysctls，UUID `C21B84A9`）配合；在 macOS 侧安装 NullArc 用户态组件后取得以下实机状态。
 
 ### 实机验证结果
 
@@ -17,7 +17,7 @@
 
 | 组件 | 版本/说明 |
 | --- | --- |
-| `PhxBringup.kext` | 1.0.0 v2，build 36（Item #48 加固版），`kKextBuild=36`，UUID `5EB3B80F` |
+| `PhxBringup.kext` | 1.0.0 v2，build 36（Item #48 加固版 + Item #90 SMU13 STAPM 遥测），`kKextBuild=36`，UUID `33E38673` |
 | `SMCPhxSensor.kext` | 1.0.0，VirtualSMC 只读 AMD Zen 4 温度/功耗插件（`F5883FC8`，0 `wrmsr`） |
 | `PhxCPPC.kext` | 1.0.2，nullarc #21 AMD CPPC/EPP sysctls |
 | `ThinkBookPanelEDID.kext` | 1.0.0，CSO1615 EDID |
