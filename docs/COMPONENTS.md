@@ -1,8 +1,8 @@
 # 组件清单
 
-本表对应 **2026-12-15 Wave 3 Boot 1 & Boot 2 实机验收版** `EFI/OC/config.plist`：以 2026-12-14 实机验收的 Tahoe 26.7.2（`25G332`）/ Darwin 25.6.0 基线（ForbiddenItlwm + BTLEAdvFixup + Radeon 780M NullArc）为内容，叠加 OpenCore 1.0.8 RELEASE 二进制、关闭调试日志、移除全部禁用条目与未引用组件，新增 RTS522A 读卡器驱动与 `SMCPhxSensor.kext`，并把 `boot-args` 去掉 `phxdebug=1`、SIP 收窄为 `0x803`。版本与 Bundle ID 读取自各 bundle 的 `Contents/Info.plist`；`Arch`、`MinKernel`、`MaxKernel` 读取自 `Kernel/Add`。
+本表对应 **2026-12-21 Wave 8 / NullArc v0.10.0 实机验收版** `EFI/OC/config.plist`：配置结构沿用 2026-12-15 Wave 3 Boot 1 & Boot 2 实机验收版（Tahoe 26.7.2（`25G332`）/ Darwin 25.6.0，ForbiddenItlwm + BTLEAdvFixup + Radeon 780M NullArc，OpenCore 1.0.8 RELEASE 二进制、关闭调试日志、无禁用条目、RTS522A 读卡器），Wave 8 同步仅替换 `PhxBringup.kext` 与 `SMCPhxSensor.kext` 二进制并更新 `Kernel/Add` 中 `SMCPhxSensor` 的注释；`boot-args` 不含 `phxdebug=1`，SIP `0x803`。版本与 Bundle ID 读取自各 bundle 的 `Contents/Info.plist`；`Arch`、`MinKernel`、`MaxKernel` 读取自 `Kernel/Add`。
 
-`Kernel/Add`、`ACPI/Add`、`ACPI/Patch` 中**不再保留任何 `Enabled=false` 条目**；`tools/validate_repository.py` 会拒绝重新引入禁用条目。表中全部启用条目均已在 Wave 3 Boot 1/Boot 2 实机验收中加载：零故障、零 `phxdebug=1`、SIP `0x803`、7 个 SMCPhxSensor 传感器键在线、RTS522A 读卡器可用。
+`Kernel/Add`、`ACPI/Add`、`ACPI/Patch` 中**不再保留任何 `Enabled=false` 条目**；`tools/validate_repository.py` 会拒绝重新引入禁用条目。表中全部启用条目均已在实机验收中加载：Wave 3 的零故障、零 `phxdebug=1`、SIP `0x803`、7 个 SMCPhxSensor 传感器键在线与 RTS522A 读卡器可用继续沿用；Wave 8 实机基线中 `PhxBringup` 为 256 项 OID 表、134/256 OID 在线。
 
 | Kernel/Add 路径 | Bundle ID | Version | 状态 | Arch | MinKernel | MaxKernel |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -122,7 +122,7 @@ revpatch=cpuname,sbvmm ipc_control_port_options=0 -vi2c-force-polling alcid=11 p
 
 | 组件 | 版本 | Bundle ID | 说明 |
 | --- | --- | --- | --- |
-| `SMCPhxSensor.kext` | 1.0.0 | `com.nullarc.SMCPhxSensor` | VirtualSMC 只读插件，UUID `F5883FC8-C8EC-348E-B2BC-789231283CB6`，二进制 SHA-256 `ce02f263…e11bb` |
+| `SMCPhxSensor.kext` | 1.0.0 | `com.nullarc.SMCPhxSensor` | VirtualSMC 只读插件，UUID `5425B172-CAFB-32D7-846C-59A060F2F3CF`，二进制 SHA-256 `e74f5b29…760ec3` |
 
 - 只读契约：镜像内 0 处 `wrmsr`，不写 SMU/MP1 mailbox，不做任何 P-state 或 CPB 写操作。
 - 提供 7 个 AppleSMC 键：`TC0D`/`TC0E`/`TC0F`/`TC0P`（CPU 温度）与 `PCPC`/`PCPT`/`PSTR`（封装功耗）。
@@ -147,4 +147,4 @@ revpatch=cpuname,sbvmm ipc_control_port_options=0 -vi2c-force-polling alcid=11 p
 ### Code Signing & Security
 
 - `NMTrust.kext` 1.0.0 (Lilu plugin): per-CDHash + root-only `PhxGPU`/`GPUBundles` allow-list preserving macOS AMFI Library Validation without `AMFIPass` or `amfi_get_out_of_my_way=0x1`.
-- `PhxBringup.kext` 1.0.0 (`D5FDA1EF`, `kKextBuild=36`, UUID `33E38673-3A4D-328C-8141-0CB295334D57`): hardened v2 AMD Radeon 780M driver (CSPRNG cookie, overflow-safe MM quotas, VCN 4.0.2) plus the Item #90 read-only SMU13 STAPM telemetry sysctls `debug.phx_pm_stapm_opn_mw` / `debug.phx_pm_stapm_cur_mw`. Both values are the raw `SmuMetrics_t` fields and read as **watts** despite the `_mw` suffix (kept to preserve the UUID); the gated power-limit transmit path is not compiled in (`powerLimitApply` absent).
+- `PhxBringup.kext` 1.0.0 (`EF2AD9F4`, `kKextBuild=36`, UUID `EF2AD9F4-9844-3BB0-BB36-CB0C62D5D395`, 二进制 SHA-256 `16dfe0eb…b02e47`): hardened v2 AMD Radeon 780M driver (CSPRNG cookie, overflow-safe MM quotas, VCN 4.0.2) with the Wave 8 256-entry OID sysctl table (134/256 OIDs live) plus the Item #90 read-only SMU13 STAPM telemetry sysctls `debug.phx_pm_stapm_opn_mw` / `debug.phx_pm_stapm_cur_mw`. Both values are the raw `SmuMetrics_t` fields and read as **watts** despite the `_mw` suffix (kept to preserve the UUID); the gated power-limit transmit path is not compiled in (`powerLimitApply` absent).
