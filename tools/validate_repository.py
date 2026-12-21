@@ -32,24 +32,25 @@ BLUETOOTH_HASHES = {
     'BlueToolFixup-Tahoe.kext/Contents/MacOS/BlueToolFixup': 'f3244382a43866138ff449b14f1e54fb069ad3e4b14cbc753858650efdbbce52',
 }
 
-# Wave 3 Boot 1 & Boot 2 live-verified (2026-12-15) sensor plugin and its
-# read-only contract: zero WRMSR, exactly the seven AppleSMC keys below.
+# Wave 8 live-verified (2026-12-21) sensor plugin and its read-only contract:
+# zero WRMSR, exactly the seven AppleSMC keys below.
 SMC_PHX_SENSOR_BUNDLE = 'SMCPhxSensor.kext'
 SMC_PHX_SENSOR_HASHES = {
     'SMCPhxSensor.kext/Contents/Info.plist': '3094c2e5ec02cbd3044872a118fb3544b390d7668a2ed773dd652fb19e4c8d13',
-    'SMCPhxSensor.kext/Contents/MacOS/SMCPhxSensor': 'ce02f26362f8bce5716ee34ff5e59c7edbca7f8ae3a661dadd3ca9cdc00e11bb',
+    'SMCPhxSensor.kext/Contents/MacOS/SMCPhxSensor': 'e74f5b290fbef558a1a76a9018e6f5765d9999d9b39df44b495b1844a5760ec3',
     'SMCPhxSensor.kext/Contents/_CodeSignature/CodeResources': '6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b',
 }
 SMC_PHX_SENSOR_KEYS = (b'TC0D', b'TC0E', b'TC0F', b'TC0P', b'PCPC', b'PCPT', b'PSTR')
 
-# Item #90 live baseline (2026-12-15): the boot EFI carries the SMU13 STAPM
-# telemetry build, not the Wave 3 build 36 image. Same kKextBuild=36 driver,
-# plus two read-only sysctls; the gated power-limit transmit path is not
-# compiled in at all, so `powerLimitApply` must stay absent from the image.
-PHX_BRINGUP_BINARY_SHA256 = '738c8ac782b5895090c6cea75b000b29fc2a7b9bcf3c193e0ac7bbf0f43ea24e'
+# Wave 8 live baseline (2026-12-21): the boot EFI carries the kKextBuild=36
+# driver with the 256-entry OID sysctl table (134/256 OIDs live) and the two
+# read-only STAPM telemetry sysctls; the gated power-limit transmit path is
+# still not compiled in (`powerLimitApply` absent from the image).
+PHX_BRINGUP_BINARY_SHA256 = '16dfe0eb8526c91d8fa323c6b2d94ee92962394ee3d7045b79bf069883b02e47'
 PHX_BRINGUP_INFO_PLIST_SHA256 = 'ed2932efc0bec7ed2cf3610802d549a8e7bc8eccc576d23d3b949a83e8f26070'
 PHX_BRINGUP_CODE_RESOURCES_SHA256 = '6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b'
 PHX_BRINGUP_TELEMETRY_SYMBOLS = (b'phx_pm_stapm_opn_mw', b'phx_pm_stapm_cur_mw')
+PHX_BRINGUP_OID_TABLE_MARKER = b'phx_os_iokit: sysctl OID table rejected'
 
 WAVE3_BOOT_ARGS = (
     'revpatch=cpuname,sbvmm ipc_control_port_options=0 -vi2c-force-polling '
@@ -240,7 +241,7 @@ def validate_main_baseline(main, oc):
     assert (sensor['MinKernel'], sensor['MaxKernel']) == ('', ''), 'SMCPhxSensor must load on every Darwin 25 kernel'
     assert sensor['ExecutablePath'] == 'Contents/MacOS/SMCPhxSensor'
     assert sensor['PlistPath'] == 'Contents/Info.plist'
-    assert sensor['Comment'] == 'Read-only AMD Zen 4 temperature/power sensor plugin for VirtualSMC'
+    assert sensor['Comment'] == 'SMCPhxSensor 1.0.0 (nullarc #85): read-only Zen4 CPU temperature/power VirtualSMC plugin'
     assert active.index('VirtualSMC.kext') < active.index(SMC_PHX_SENSOR_BUNDLE) < active.index('PhxBringup.kext'), \
         'SMCPhxSensor must load after VirtualSMC and before PhxBringup'
 
@@ -378,7 +379,7 @@ def validate_card_reader_bundles(oc):
 
 
 def validate_phx_sensor_bundles(oc):
-    """Pin the Wave 3 live-verified PhxBringup/SMCPhxSensor binaries and the read-only sensor contract."""
+    """Pin the Wave 8 live-verified PhxBringup/SMCPhxSensor binaries and the read-only sensor contract."""
     for relative, digest in SMC_PHX_SENSOR_HASHES.items():
         assert hashlib.sha256((Path(oc) / 'Kexts' / relative).read_bytes()).hexdigest() == digest, \
             ('SMCPhxSensor live-verified hash mismatch', relative)
@@ -394,18 +395,19 @@ def validate_phx_sensor_bundles(oc):
         assert struct.unpack('<II', stream.read(8)) == (0xFEEDFACF, 0x01000007), 'expected x86_64 Mach-O'
     bringup = Path(oc) / 'Kexts/PhxBringup.kext/Contents/MacOS/PhxBringup'
     assert hashlib.sha256(bringup.read_bytes()).hexdigest() == PHX_BRINGUP_BINARY_SHA256, \
-        'PhxBringup binary drifted from the live-verified Item #90 telemetry build (UUID 33E38673)'
+        'PhxBringup binary drifted from the live-verified Wave 8 build (UUID EF2AD9F4)'
     for relative, digest in (
         ('PhxBringup.kext/Contents/Info.plist', PHX_BRINGUP_INFO_PLIST_SHA256),
         ('PhxBringup.kext/Contents/_CodeSignature/CodeResources', PHX_BRINGUP_CODE_RESOURCES_SHA256),
     ):
         assert hashlib.sha256((Path(oc) / 'Kexts' / relative).read_bytes()).hexdigest() == digest, \
             ('PhxBringup bundle hash mismatch', relative)
-    # Read-only telemetry contract: the two STAPM sysctls ship, the gated
-    # power-limit transmit path does not.
+    # Read-only telemetry contract: the two STAPM sysctls and the 256-entry
+    # OID sysctl table ship, the gated power-limit transmit path does not.
     image = bringup.read_bytes()
     for symbol in PHX_BRINGUP_TELEMETRY_SYMBOLS:
         assert symbol in image, ('PhxBringup telemetry sysctl missing from image', symbol.decode())
+    assert PHX_BRINGUP_OID_TABLE_MARKER in image, 'PhxBringup 256-entry OID sysctl table missing from image'
     assert b'powerLimitApply' not in image, 'the gated power-limit transmit path must not be compiled in'
 
 

@@ -1,5 +1,17 @@
 # 测试记录
 
+## 2026-12-21：Wave 8 / NullArc v0.10.0 实机基线同步（已同步仓库）
+
+- 目标：把 2026-12-21 的 Wave 8 / NullArc v0.10.0 实机验证 EFI 快照同步进仓库，同时保持仓库 SMBIOS 脱敏占位不变。
+- 与 `origin/main`（`9a68443`）逐文件比对只读快照 `EFI/`：仅两处二进制与一处配置注释有差异——`EFI/OC/Kexts/PhxBringup.kext/Contents/MacOS/PhxBringup`、`EFI/OC/Kexts/SMCPhxSensor.kext/Contents/MacOS/SMCPhxSensor`，以及 `config.plist` 中 `Kernel/Add[5].Comment`（`SMCPhxSensor 1.0.0 (nullarc #85): read-only Zen4 CPU temperature/power VirtualSMC plugin`）。
+- 未变化项：`PhxCPPC.kext`（UUID `C21B84A9`）、`NMTrust.kext`（UUID `E5E800F4`）、全部 ACPI 表（含 425 字节 `SSDT-DYTC-50W.aml`）、OpenCore 1.0.8 RELEASE 二进制、UEFI 驱动、`boot-args`（SHA-256 `beb01e5f…22b9`，不含 `phxdebug=1`）与 SIP `0x803`（`csr-active-config=03080000`）。
+- 二进制更新（`codesign --verify --strict` 均 PASS）：
+  - `PhxBringup.kext`：UUID `33E38673-3A4D-328C-8141-0CB295334D57` → `EF2AD9F4-9844-3BB0-BB36-CB0C62D5D395`；SHA-256 `738c8ac7…3ea24e` → `16dfe0eb…b02e47`；`kKextBuild=36`，256 项 OID sysctl 表（实机 134/256 OID 在线），保留只读 `debug.phx_pm_stapm_opn_mw`/`_cur_mw` 遥测，`powerLimitApply` 仍未编译。
+  - `SMCPhxSensor.kext`：UUID `F5883FC8-C8EC-348E-B2BC-789231283CB6` → `5425B172-CAFB-32D7-846C-59A060F2F3CF`；SHA-256 `ce02f263…e11bb` → `e74f5b29…760ec3`；只读契约保持：0 `wrmsr`，7 个 AppleSMC 键（`TC0D/TC0E/TC0F/TC0P/PCPC/PCPT/PSTR`）齐全。
+- 脱敏处理：未从实机 `config.plist` 复制 `SystemSerialNumber`、`MLB`、`SystemUUID`、`ROM`；仓库 `PlatformInfo.Generic` 四项保持为空/零字节占位。未同步 macOS 元数据（`.DS_Store`、`._*` 等）或 ESP 上的 `Microsoft`/`Lenovo`/`Insyde` 目录。
+- 离线校验：`plutil -lint EFI/OC/config.plist` OK；`tools/validate_repository.py` 固定新的二进制哈希、OID 表标记与 `SMCPhxSensor` 注释并全项通过；`tools/` 回归测试与 `tests/` 部署助手测试通过；`git diff --check` 干净；隐私审计确认无真实 SMBIOS/ROM MAC/本地用户路径/密钥。
+- 边界：仅读取只读快照与仓库工作区，未挂载/写入 `disk0s1` 或任何 ESP，未运行 `sudo`，未修改实机 `/System`、`/Library` 或 EFI，未改 NVRAM；本次仅开 PR 等待机主审批，未合并。
+
 ## 2026-12-15：Item #90 实机基线（重启验证通过，已同步仓库）
 
 - 目标：确认 `SSDT-DYTC-50W`（425 字节，`ALIB(0x0C)` 45W 限幅）与遥测版 `PhxBringup.kext`（UUID `33E38673`）在实机重启后为可用基线，并把该基线同步进仓库。
