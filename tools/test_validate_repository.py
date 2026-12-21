@@ -188,6 +188,23 @@ class RepositoryBaselineTests(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, 'SMCPhxSensor live-verified hash mismatch'):
                 validate_phx_sensor_bundles(oc)
 
+    def test_phx_bringup_binary_is_pinned(self):
+        from validate_repository import PHX_BRINGUP_BINARY_SHA256, PHX_BRINGUP_THROTTLER_SYMBOLS
+        self.assertEqual(
+            PHX_BRINGUP_BINARY_SHA256,
+            '45ece1382692e0cded391ada41418536f3b1a0ff1170ca948ab2ade004606ed0',
+        )
+        self.assertEqual(len(PHX_BRINGUP_THROTTLER_SYMBOLS), 5)
+        with tempfile.TemporaryDirectory() as directory:
+            oc = Path(directory)
+            shutil.copytree(self.oc / 'Kexts' / SMC_PHX_SENSOR_BUNDLE, oc / 'Kexts' / SMC_PHX_SENSOR_BUNDLE)
+            shutil.copytree(self.oc / 'Kexts/PhxBringup.kext', oc / 'Kexts/PhxBringup.kext')
+            validate_phx_sensor_bundles(oc)
+            bringup = oc / 'Kexts/PhxBringup.kext/Contents/MacOS/PhxBringup'
+            bringup.write_bytes(bringup.read_bytes() + b'\0')
+            with self.assertRaisesRegex(AssertionError, 'PhxBringup binary drifted'):
+                validate_phx_sensor_bundles(oc)
+
 
 class RepositoryHygieneTests(unittest.TestCase):
     def test_accepts_clean_tree(self):

@@ -1,5 +1,22 @@
 # 测试记录
 
+## 2026-12-21：Wave 9B / NullArc v0.11.0 候选实机基线同步（已同步仓库）
+
+- 目标：把 2026-12-21 Wave 9B Stage S2 实机验收后的 `PhxBringup.kext` 同步进仓库，同时保持仓库 SMBIOS 脱敏占位与 `config.plist` 不变。
+- 与 `origin/main`（`0631c7a`）逐文件比对只读快照 `EFI/`：仅 `EFI/OC/Kexts/PhxBringup.kext/Contents/MacOS/PhxBringup` 一处二进制差异；`Contents/Info.plist`（SHA-256 `ed2932ef…26070`）与 `Contents/_CodeSignature/CodeResources`（SHA-256 `6686de10…29e9b`）与仓库逐字节一致；实机 `config.plist` 与 Wave 8 逐字节相同（SHA-256 `5ee09ef5…315042`），仓库脱敏副本未改动（SHA-256 `09898376…2447a`）。
+- 未变化项：`SMCPhxSensor.kext`（UUID `5425B172-CAFB-32D7-846C-59A060F2F3CF`）、`PhxCPPC.kext`（UUID `C21B84A9`）、`NMTrust.kext`（UUID `E5E800F4`）、全部 ACPI 表（含 425 字节 `SSDT-DYTC-50W.aml`）、OpenCore 1.0.8 RELEASE 二进制、UEFI 驱动、`boot-args`（SHA-256 `beb01e5f…22b9`，不含 `phxdebug=1`）与 SIP `0x803`（`csr-active-config=03080000`）。
+- 二进制更新（`codesign --verify --deep --strict` PASS）：
+  - `PhxBringup.kext`：UUID `EF2AD9F4-9844-3BB0-BB36-CB0C62D5D395` → `3D16E706-5862-353A-A7DF-1F43353C160E`；SHA-256 `16dfe0eb…b02e47` → `45ece138…606ed0`（338,512 字节）；`kKextBuild=36` 不变，256 项 OID sysctl 表，实机 139/256 OID 在线（新增 5 个只读 SMU13 ThrottlerStatus OID：`debug.phx_pm_throttler_mask_seen`、`debug.phx_pm_throttler_hard_count`、`debug.phx_pm_edc_gfx_count`、`debug.phx_pm_edc_gfx_consec`、`debug.phx_pm_edc_gfx_max_consec`）；保留只读 `debug.phx_pm_stapm_opn_mw`/`_cur_mw` 遥测；GFXOFF 可选项随镜像提供但默认关闭（`PHX_GFXOFF=0`、`PHX_SDMA_UNHALT=0`）；`powerLimitApply` 仍未编译。
+- Wave 9B Stage S2 实机验收摘要（2026-12-21 22:47–22:59 CST；源基线 `AgnoyZ/nullarc` `main` `a354477c21d0`，Wave 9A PR #178/#179/#180）：
+  - Gate 1（Boot / AMFI / Trust / Identity / Health Check）**PASS**：`PhxBringup.kext` UUID `3D16E706-5862-353A-A7DF-1F43353C160E` 已加载，`phx-build=36`、`phx-boot-state=2`、SIP `0x803`、`boot-args` 无 `phxdebug=1`、`debug.nmtrust_hashes=9`、AuxKC 精确 5 个 bundle ID、139/256 OID 可读、7+1 故障计数全 0；`nullarc_health_check.py --strict` 预热与测试后均 8/8 PASS。
+  - Gate 2（W9-WS IOSurface 根共享）**PASS**：`WindowServer` 记录 `surface root sharing: ON (hotpath=1)`，`debug.phx_mem_ref_host=0` / `debug.phx_mem_ref_cap=0` 全程平坦，`debug.phx_mem_bytes` 819–866 MiB（有界），`waitUntilScheduled` 3.0–3.4%，`nvmtl_vk_image_write` / `nvmtl_vk_image_destroy` 为 0。
+  - Gate 3（W9-NATIVE AIR→NIR G2 桥与 Present 契约）**PASS（功能性 / fail-closed）**：G2 Control/Opt-in/AIR→NIR 与 Present Control/Opt-in 共 5 轮探针全部 11/11 场景、`4096/4096` 像素精确、0 故障；`libnullarc_air_nir.dylib`（UUID `CD31CFEF`，Graphics ABI v2）实际编译并缓存 4 条 `.nmisa`；本机活跃桌面下 G2 shadow-diff 未产出 `shadow-diff[g2]: status=exact` 并按 fail-closed 回退 RADV，native present 亦回退 RADV（0 故障、像素精确）。
+  - Gate 4（W9-GFXOFF SMU13 Throttler OID + `CPPC_EPP=160` A/B soak）**PARTIAL / 诚实未进入（安全项 PASS）**：5 个新 throttler OID 与 build-36 SDMA/GFXOFF 键全部可读；SDMA0 解除 halt 成功（`debug.phx_gfxoff_sdma_ok=1`、`phx-sdma0-halted=0`、`gfxoff_errors=0`）；20s baseline + 30s soak 正常退出（`exit_code=0`、`abort_reason=""`、`hard_bit_samples=0`），7+1 故障计数全 0、WindowServer PID 204 稳定；因活跃桌面持续合成（`busy≈26.5%`、`zc_flips_delta=2403`）未出现连续 500 ms GPU 空闲，`gfxoff.entries_delta=0`；内核 `debug.phx_pm_edc_gfx_max_consec=4 > max_edc_gfx_consec=2`（`throttler_hard_count` 平坦、温度 33.1–38.8 °C），故 soak `pass=false`；测试后 `debug.phx_gfxoff=0` 已恢复，`PHX_GFXOFF=0` / `PHX_SDMA_UNHALT=0` 保持默认关闭。
+  - 用户态组件边界：Stage S2 使用的 `NVMTLDriver` UUID `C5AD9EDF-097D-3945-BDED-3E871DDD7246`、`libnullarc_air_nir.dylib`、9-CDHash `NMTrustList.kext` 与 5-kext AuxKC 均不在本 EFI 仓库内，本次未同步。
+- 脱敏处理：未从实机 `config.plist` 复制 `SystemSerialNumber`、`MLB`、`SystemUUID`、`ROM`；仓库 `PlatformInfo.Generic` 四项保持为空/零字节占位。未同步 macOS 元数据（`.DS_Store`、`._*` 等）、用户态组件、AuxKC、NVRAM 或 ESP 上的 `Microsoft`/`Lenovo`/`Insyde` 目录。
+- 离线校验：`plutil -lint EFI/OC/config.plist` OK；`dwarfdump --uuid` 确认 `3D16E706-5862-353A-A7DF-1F43353C160E`；`shasum -a 256` 确认 `45ece138…606ed0`；`codesign --verify --deep --strict` PASS；`tools/validate_repository.py` 固定新二进制哈希、5 个 SMU13 throttler OID 符号、OID 表标记与 `powerLimitApply` 缺席并全项通过；`tools/` 回归测试（38 项）与 `tests/` 部署助手测试通过；`git diff --check` 干净；隐私审计确认无真实 SMBIOS/ROM MAC/本地用户路径/密钥。
+- 边界：仅读取只读快照与仓库工作区，未挂载/写入 `disk0s1` 或任何 ESP，未访问 `/Volumes`，未运行 `sudo`，未修改实机 `/System`、`/Library`、AuxKC、NVRAM 或 EFI；本次仅开 PR 等待机主审批，未合并。
+
 ## 2026-12-21：Wave 8 / NullArc v0.10.0 实机基线同步（已同步仓库）
 
 - 目标：把 2026-12-21 的 Wave 8 / NullArc v0.10.0 实机验证 EFI 快照同步进仓库，同时保持仓库 SMBIOS 脱敏占位不变。
