@@ -1,8 +1,16 @@
 # Radeon 780M 支持核查
 
-## 2026-12-21：Wave 8 / NullArc v0.10.0 实机基线（延续 2026-12-02 Radeon 780M NullArc 加速现状）
+## 2026-12-21：Wave 9B / NullArc v0.11.0 候选实机基线（延续 2026-12-02 Radeon 780M NullArc 加速现状）
 
-本机 Lenovo ThinkBook 16 G6+ AHP（`21LG`，Ryzen 7 8845H，Radeon 780M `1002:1900` rev `0x00cc`）已安装并运行 macOS Tahoe 26.7.2（Build `25G332`，Darwin 25.6.0）。2026-12-21 Wave 8 / NullArc v0.10.0 实机验收使用 nullarc 的 `PhxBringup.kext` 1.0.0 v2（`kKextBuild=36`，UUID `EF2AD9F4-9844-3BB0-BB36-CB0C62D5D395`，二进制 SHA-256 `16dfe0eb…b02e47`，256 项 OID 表、实机 134/256 OID 在线，并保留两个只读 SMU13 STAPM sysctl），并与 `PhxCPPC.kext` 1.0.2（nullarc #21 AMD CPPC/EPP sysctls，UUID `C21B84A9`）、`NMTrust.kext` 1.0.0（UUID `E5E800F4`）配合；`SMCPhxSensor.kext` 1.0.0 更新为 UUID `5425B172-CAFB-32D7-846C-59A060F2F3CF`。在 macOS 侧安装 NullArc 用户态组件后取得以下实机状态。
+本机 Lenovo ThinkBook 16 G6+ AHP（`21LG`，Ryzen 7 8845H，Radeon 780M `1002:1900` rev `0x00cc`）已安装并运行 macOS Tahoe 26.7.2（Build `25G332`，Darwin 25.6.0）。2026-12-21 Wave 9B / NullArc v0.11.0 候选实机验收使用 nullarc 的 `PhxBringup.kext` 1.0.0 v2（`kKextBuild=36`，UUID `3D16E706-5862-353A-A7DF-1F43353C160E`，二进制 SHA-256 `45ece138…606ed0`，256 项 OID 表、实机 139/256 OID 在线，新增 5 个只读 SMU13 ThrottlerStatus OID，并保留两个只读 SMU13 STAPM sysctl），并与 `PhxCPPC.kext` 1.0.2（nullarc #21 AMD CPPC/EPP sysctls，UUID `C21B84A9`）、`NMTrust.kext` 1.0.0（UUID `E5E800F4`）配合；`SMCPhxSensor.kext` 1.0.0 沿用 UUID `5425B172-CAFB-32D7-846C-59A060F2F3CF`。在 macOS 侧安装 NullArc 用户态组件后取得以下实机状态。
+
+### Wave 9B Stage S2 实机验收摘要（2026-12-21 22:47–22:59 CST）
+
+- 源基线 `AgnoyZ/nullarc` `main` `a354477c21d0`（Wave 9A PR #178 W9-WS + #179 W9-NATIVE + #180 W9-GFXOFF）；用户态 `NVMTLDriver` UUID `C5AD9EDF-097D-3945-BDED-3E871DDD7246`、`libnullarc_air_nir.dylib` UUID `CD31CFEF`（Graphics ABI v2）不在本 EFI 仓库内。
+- Gate 1（Boot / AMFI / Trust / Identity / Health Check）**PASS**：`PhxBringup.kext` UUID `3D16E706-5862-353A-A7DF-1F43353C160E` 加载、`phx-build=36`、SIP `0x803`、`boot-args` 无 `phxdebug=1`、`debug.nmtrust_hashes=9`、AuxKC 5 个 bundle ID、139/256 OID 可读、7+1 故障计数全 0、`nullarc_health_check.py --strict` 8/8 PASS。
+- Gate 2（W9-WS IOSurface 根共享）**PASS**：`surface root sharing: ON (hotpath=1)`，`debug.phx_mem_ref_host=0` / `debug.phx_mem_ref_cap=0` 全程平坦，`debug.phx_mem_bytes` 819–866 MiB，`waitUntilScheduled` 3.0–3.4%，`nvmtl_vk_image_write` / `nvmtl_vk_image_destroy` 为 0。
+- Gate 3（W9-NATIVE AIR→NIR G2 桥与 Present 契约）**PASS（功能性 / fail-closed）**：5 轮探针全部 11/11 场景、`4096/4096` 像素精确、0 故障；`libnullarc_air_nir.dylib` ABI v2 实际编译并缓存 4 条 `.nmisa`；本机 G2 shadow-diff 与 native present 按 fail-closed 回退 RADV，未产生 `shadow-diff[g2]: status=exact`。
+- Gate 4（W9-GFXOFF SMU13 Throttler OID + `CPPC_EPP=160` A/B soak）**PARTIAL / 诚实未进入（安全项 PASS）**：5 个新 throttler OID 与 build-36 SDMA/GFXOFF 键全部可读，SDMA0 解除 halt 成功（`sdma_ok=1`），20s baseline + 30s soak 正常退出、7+1 故障计数全 0、WindowServer PID 204 稳定；因活跃桌面持续合成（`busy≈26.5%`），`gfxoff.entries_delta=0`（未连续空闲 500 ms），且内核 `edc_gfx_max_consec=4 > 2`，故 soak `pass=false`；测试后 `debug.phx_gfxoff=0` 已恢复，`PHX_GFXOFF=0` / `PHX_SDMA_UNHALT=0` 保持默认关闭。
 
 ### 实机验证结果
 
@@ -17,7 +25,7 @@
 
 | 组件 | 版本/说明 |
 | --- | --- |
-| `PhxBringup.kext` | 1.0.0 v2，build 36（Item #48 加固版 + Item #90 SMU13 STAPM 遥测 + Wave 8 256 项 OID 表），`kKextBuild=36`，UUID `EF2AD9F4` |
+| `PhxBringup.kext` | 1.0.0 v2，build 36（Item #48 加固版 + Item #90 SMU13 STAPM 遥测 + Wave 8 256 项 OID 表 + Wave 9B 5 个只读 SMU13 ThrottlerStatus OID），`kKextBuild=36`，UUID `3D16E706` |
 | `SMCPhxSensor.kext` | 1.0.0，VirtualSMC 只读 AMD Zen 4 温度/功耗插件（`5425B172`，0 `wrmsr`） |
 | `PhxCPPC.kext` | 1.0.2，nullarc #21 AMD CPPC/EPP sysctls |
 | `ThinkBookPanelEDID.kext` | 1.0.0，CSO1615 EDID |

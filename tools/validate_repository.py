@@ -42,14 +42,22 @@ SMC_PHX_SENSOR_HASHES = {
 }
 SMC_PHX_SENSOR_KEYS = (b'TC0D', b'TC0E', b'TC0F', b'TC0P', b'PCPC', b'PCPT', b'PSTR')
 
-# Wave 8 live baseline (2026-12-21): the boot EFI carries the kKextBuild=36
-# driver with the 256-entry OID sysctl table (134/256 OIDs live) and the two
-# read-only STAPM telemetry sysctls; the gated power-limit transmit path is
-# still not compiled in (`powerLimitApply` absent from the image).
-PHX_BRINGUP_BINARY_SHA256 = '16dfe0eb8526c91d8fa323c6b2d94ee92962394ee3d7045b79bf069883b02e47'
+# Wave 9B live baseline (2026-12-21): the boot EFI carries the kKextBuild=36
+# driver with the 256-entry OID sysctl table (139/256 OIDs live, adding five
+# read-only SMU13 ThrottlerStatus OIDs) and the two read-only STAPM telemetry
+# sysctls; the gated power-limit transmit path is still not compiled in
+# (`powerLimitApply` absent from the image).
+PHX_BRINGUP_BINARY_SHA256 = '45ece1382692e0cded391ada41418536f3b1a0ff1170ca948ab2ade004606ed0'
 PHX_BRINGUP_INFO_PLIST_SHA256 = 'ed2932efc0bec7ed2cf3610802d549a8e7bc8eccc576d23d3b949a83e8f26070'
 PHX_BRINGUP_CODE_RESOURCES_SHA256 = '6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b'
 PHX_BRINGUP_TELEMETRY_SYMBOLS = (b'phx_pm_stapm_opn_mw', b'phx_pm_stapm_cur_mw')
+PHX_BRINGUP_THROTTLER_SYMBOLS = (
+    b'phx_pm_throttler_mask_seen',
+    b'phx_pm_throttler_hard_count',
+    b'phx_pm_edc_gfx_count',
+    b'phx_pm_edc_gfx_consec',
+    b'phx_pm_edc_gfx_max_consec',
+)
 PHX_BRINGUP_OID_TABLE_MARKER = b'phx_os_iokit: sysctl OID table rejected'
 
 WAVE3_BOOT_ARGS = (
@@ -379,7 +387,7 @@ def validate_card_reader_bundles(oc):
 
 
 def validate_phx_sensor_bundles(oc):
-    """Pin the Wave 8 live-verified PhxBringup/SMCPhxSensor binaries and the read-only sensor contract."""
+    """Pin the Wave 9B live-verified PhxBringup/SMCPhxSensor binaries and the read-only sensor contract."""
     for relative, digest in SMC_PHX_SENSOR_HASHES.items():
         assert hashlib.sha256((Path(oc) / 'Kexts' / relative).read_bytes()).hexdigest() == digest, \
             ('SMCPhxSensor live-verified hash mismatch', relative)
@@ -395,18 +403,21 @@ def validate_phx_sensor_bundles(oc):
         assert struct.unpack('<II', stream.read(8)) == (0xFEEDFACF, 0x01000007), 'expected x86_64 Mach-O'
     bringup = Path(oc) / 'Kexts/PhxBringup.kext/Contents/MacOS/PhxBringup'
     assert hashlib.sha256(bringup.read_bytes()).hexdigest() == PHX_BRINGUP_BINARY_SHA256, \
-        'PhxBringup binary drifted from the live-verified Wave 8 build (UUID EF2AD9F4)'
+        'PhxBringup binary drifted from the live-verified Wave 9B build (UUID 3D16E706)'
     for relative, digest in (
         ('PhxBringup.kext/Contents/Info.plist', PHX_BRINGUP_INFO_PLIST_SHA256),
         ('PhxBringup.kext/Contents/_CodeSignature/CodeResources', PHX_BRINGUP_CODE_RESOURCES_SHA256),
     ):
         assert hashlib.sha256((Path(oc) / 'Kexts' / relative).read_bytes()).hexdigest() == digest, \
             ('PhxBringup bundle hash mismatch', relative)
-    # Read-only telemetry contract: the two STAPM sysctls and the 256-entry
-    # OID sysctl table ship, the gated power-limit transmit path does not.
+    # Read-only telemetry contract: the two STAPM sysctls, the five SMU13
+    # ThrottlerStatus OIDs and the 256-entry OID sysctl table ship, the gated
+    # power-limit transmit path does not.
     image = bringup.read_bytes()
     for symbol in PHX_BRINGUP_TELEMETRY_SYMBOLS:
         assert symbol in image, ('PhxBringup telemetry sysctl missing from image', symbol.decode())
+    for symbol in PHX_BRINGUP_THROTTLER_SYMBOLS:
+        assert symbol in image, ('PhxBringup SMU13 throttler OID missing from image', symbol.decode())
     assert PHX_BRINGUP_OID_TABLE_MARKER in image, 'PhxBringup 256-entry OID sysctl table missing from image'
     assert b'powerLimitApply' not in image, 'the gated power-limit transmit path must not be compiled in'
 
