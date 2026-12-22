@@ -1,5 +1,22 @@
 # 测试记录
 
+## 2026-12-23：Wave 14E / NullArc v0.12.0 实机基线同步（已同步仓库）
+
+- 目标：把 Wave 14B 实机部署的 `PhxCPPC.kext` 1.0.4 与 Wave 14C 实机部署的 `SMCPhxSensor.kext` 1.2.1（Wave 14E Stage S2 再次确认在线）同步进仓库，同时保持仓库 SMBIOS 脱敏占位与 `config.plist` 不变。
+- 与 `origin/main`（`e4eb5f3`，PR #10 Wave 9B）逐文件比对：`EFI/OC/Kexts/SMCPhxSensor.kext` 与 `EFI/OC/Kexts/PhxCPPC.kext` 的 `Contents/MacOS/*` 与 `Contents/Info.plist` 更新；两者 `Contents/_CodeSignature/CodeResources` 与仓库逐字节一致（SHA-256 `6686de10…29e9b`）；实机 `config.plist` 在 Wave 14B/14C/14E 均未改动（SHA-256 `5ee09ef5…315042`），仓库脱敏副本未改动（SHA-256 `09898376…2447a`，`Kernel/Add` 两处 Comment 仍写 1.0.0/1.0.2，与实机一致）。
+- 未变化项：`PhxBringup.kext`（UUID `3D16E706-5862-353A-A7DF-1F43353C160E`，`kKextBuild=36`，实机 139/256 OID 在线）、`NMTrust.kext`（UUID `E5E800F4-1D9D-3636-95B5-68C2C8EA5672`）、全部 ACPI 表（含 425 字节 `SSDT-DYTC-50W.aml`）、OpenCore 1.0.8 RELEASE 二进制、UEFI 驱动、`boot-args`（SHA-256 `beb01e5f…22b9`，不含 `phxdebug=1`）与 SIP `0x803`（`csr-active-config=03080000`）。
+- 二进制更新（`codesign --verify --deep --strict` PASS，均为 x86_64 thin Mach-O）：
+  - `SMCPhxSensor.kext`：`1.0.0`（UUID `5425B172-CAFB-32D7-846C-59A060F2F3CF`）→ `1.2.1`（UUID `C2B91AF3-E3A0-359F-AEF8-24EC9407E111`）；二进制 SHA-256 `e74f5b29…760ec3` → `fd81cfe3…284588`（72,048 字节），`Info.plist` SHA-256 `3094c2e5…c8d13` → `1b5d7537…7eeef2`；只读契约保持 0 `wrmsr`，新增 `TG0D`/`TG0P`（GPU 温度）、4 字节 `flt ` `PCPG`/`PG0R`（GPU 功耗，与 `debug.phx_smc_gpu_mw` 逐样本一致）与双风扇键 `FNum`/`F0Ac`/`F1Ac`/`F0ID`/`F1ID`（`FNum=2`，空闲 0 RPM 稳定），共 11 个 AppleSMC 键 + 风扇键。
+  - `PhxCPPC.kext`：`1.0.2`（UUID `C21B84A9-8BBA-3D35-95DD-92322FE3D8CD`）→ `1.0.4`（UUID `ECE7997D-762A-3F75-A707-2724A2841753`）；二进制 SHA-256 `4b1baffe…e6b3cf` → `f23d886f…572af55`（67,360 字节），`Info.plist` SHA-256 `fcea2877…86e22162` → `49c4a62e…ebc986c3`；保留 `debug.phx_cppc_*` sysctls，保持运行时 ACPI PMF 守卫（`VPC0.DYTC` + `_SB.ALIB(0x0C)`）并把 `debug.phx_pmf_dytc_status` 改为缓存值（最多每 5000 ms 刷新）。
+- Wave 14E Stage S2 实机验收摘要（2026-12-23 01:20:55–01:27 CST；源基线 `AgnoyZ/nullarc` `main` `4c3ab7fdd96f16b5fa08d701b2cbf39fe2d68ec4`，PR #204）：
+  - Gate S2-0（Boot / AMFI / Trust / Identity / Health Check）**PASS**：`SMCPhxSensor` 1.2.1 `C2B91AF3`、`PhxCPPC` 1.0.4 `ECE7997D`、`PhxBringup` `3D16E706`（`phx-build=36`）、`NMTrust` `E5E800F4`、`PhxAccel` 0.3 `FCEA4C07` 已加载；`debug.nmtrust_hashes=9`、9-CDHash `NMTrustList` CDHash `a263d17e…`、AuxKC 精确 5 个 bundle ID、`nullarc_health_check.py --strict` 8/8 PASS、8 项故障计数全 0、`disk0s1` `Mounted: No`。
+  - Gate S2-1（W14-NM2 multiframe E2E Cases A/B/C/D）**PASS**：Case A 60/60 native draws、0 RADV fallbacks、`present_ok=60/60`、`surfshare_live_end == 0`（`releases == exports`）；Case B 动态 256→384→128、`readback_ok=6/6`；Case C compute→render→blit→present、`stages_ok=1/1/1/1`；Case D1/D2 allowlist 与默认环境均通过；21/21 故障检查点干净，WindowServer PID 204 全程不变。
+  - Gate S2-2/2-3（全套回归 + 最终健康 / 回滚 dry-run / 不变量）**PASS**：render G2 / present / bus takeover / compute P3 回归通过；用户态 `NVMTLDriver` UUID `6730A68A-AA65-3AC0-89A5-A316AB4ADC8A`（CDHash `0d46e050…`，SHA-256 `2d0f0d06…`）与 9-CDHash `NMTrustList.kext` 不在本 EFI 仓库内，未同步。
+- 前置实机验收：`PhxCPPC` 1.0.4 于 Wave 14B（2026-12-22，Gate S2-1 PASS：缓存 `dytc_status` 连续 5 次读取耗时 3.7–9.96 ms，对比直接 ACPI 查询 0.27–3.63 s；`debug.phx_pmf_errors=0`、空闲门控 0 次误触发）部署；`SMCPhxSensor` 1.2.1 于 Wave 14C（2026-12-22，Gate S2-1 PASS：11 个 AppleSMC 键、`PCPG`/`PG0R` 4 字节 `flt ` 浮点与 `debug.phx_smc_gpu_mw` 一致、`FNum=2` 且 2200/1900 RPM 与空闲 0 RPM 两态均记录、官方 `Stats.app` 3.1.5 0 SMC/IOKit 错误）部署。Wave 14B 的 GPU hang/panic 属用户态 `NVMTLDriver` W14-NM1 MSAA 回归，不改变上述 EFI kext 验收结论，且已在后续 Wave 14C/14D/14E 修复并由 14E 全套回归确认。
+- 脱敏处理：未从实机 `config.plist` 复制 `SystemSerialNumber`、`MLB`、`SystemUUID`、`ROM`；仓库 `PlatformInfo.Generic` 四项保持为空/零字节占位。未同步 macOS 元数据（`.DS_Store`、`._*` 等）、用户态组件、AuxKC、NVRAM 或 ESP 上的 `Microsoft`/`Lenovo`/`Insyde` 目录。
+- 离线校验：`plutil -lint EFI/OC/config.plist` OK；`dwarfdump --uuid` 确认 `C2B91AF3-E3A0-359F-AEF8-24EC9407E111` 与 `ECE7997D-762A-3F75-A707-2724A2841753`；`shasum -a 256` 确认新二进制与 `Info.plist` 哈希；`codesign --verify --deep --strict` PASS；`tools/validate_repository.py` 固定新哈希、SMCPhxSensor 1.2.1 键/风扇/`flt `/`fpe2` 契约与 PhxCPPC 1.0.4 PMF 符号/缓存标记并全项通过；`tools/` 回归测试（40 项）与 `tests/` 部署助手测试（15 项）通过；`git diff --check` 干净；隐私审计确认无真实 SMBIOS/ROM MAC/本地用户路径/密钥。
+- 边界：仅读取只读暂存目录与仓库工作区，未挂载/写入 `disk0s1` 或任何 ESP，未访问 `/Volumes`，未运行 `sudo`，未修改实机 `/System`、`/Library`、AuxKC、NVRAM 或 EFI；本次仅开 PR 等待机主审批，未合并。
+
 ## 2026-12-21：Wave 9B / NullArc v0.11.0 候选实机基线同步（已同步仓库）
 
 - 目标：把 2026-12-21 Wave 9B Stage S2 实机验收后的 `PhxBringup.kext` 同步进仓库，同时保持仓库 SMBIOS 脱敏占位与 `config.plist` 不变。

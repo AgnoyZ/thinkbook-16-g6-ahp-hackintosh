@@ -32,15 +32,38 @@ BLUETOOTH_HASHES = {
     'BlueToolFixup-Tahoe.kext/Contents/MacOS/BlueToolFixup': 'f3244382a43866138ff449b14f1e54fb069ad3e4b14cbc753858650efdbbce52',
 }
 
-# Wave 8 live-verified (2026-12-21) sensor plugin and its read-only contract:
-# zero WRMSR, exactly the seven AppleSMC keys below.
+# Wave 14C/14E live-verified (2026-12-22/23) sensor plugin and its read-only
+# contract: zero WRMSR; the seven Wave 8 CPU temperature/power keys plus the
+# 1.2.1 GPU temperature/power keys (TG0D/TG0P, 4-byte `flt ` PCPG/PG0R) and the
+# two ThinkBook EC fan pairs (FNum/F0Ac/F1Ac, stable FNum=2 at 0 RPM idle).
 SMC_PHX_SENSOR_BUNDLE = 'SMCPhxSensor.kext'
 SMC_PHX_SENSOR_HASHES = {
-    'SMCPhxSensor.kext/Contents/Info.plist': '3094c2e5ec02cbd3044872a118fb3544b390d7668a2ed773dd652fb19e4c8d13',
-    'SMCPhxSensor.kext/Contents/MacOS/SMCPhxSensor': 'e74f5b290fbef558a1a76a9018e6f5765d9999d9b39df44b495b1844a5760ec3',
+    'SMCPhxSensor.kext/Contents/Info.plist': '1b5d7537edb4f3e8d14603f1fac321c39b63670e2e55a75325157334ab7eeef2',
+    'SMCPhxSensor.kext/Contents/MacOS/SMCPhxSensor': 'fd81cfe39e1515c022e1d2185710d01f9f8333095001e66a3dd32929f2284588',
     'SMCPhxSensor.kext/Contents/_CodeSignature/CodeResources': '6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b',
 }
-SMC_PHX_SENSOR_KEYS = (b'TC0D', b'TC0E', b'TC0F', b'TC0P', b'PCPC', b'PCPT', b'PSTR')
+SMC_PHX_SENSOR_KEYS = (
+    b'TC0D', b'TC0E', b'TC0F', b'TC0P', b'PCPC', b'PCPT', b'PSTR',
+    b'TG0D', b'TG0P', b'PCPG', b'PG0R',
+)
+SMC_PHX_SENSOR_FAN_KEYS = (b'FNum', b'F0Ac', b'F1Ac', b'F0ID', b'F1ID')
+SMC_PHX_SENSOR_GPU_POWER_TYPE = b'flt '
+SMC_PHX_SENSOR_FAN_TYPE = b'fpe2'
+
+# Wave 14B/14E live-verified (2026-12-22/23) PhxCPPC 1.0.4: runtime ACPI PMF
+# guard for VPC0.DYTC + _SB.ALIB(0x0C), with a cached dytc_status refreshed at
+# most once per 5000 ms.
+PHX_CPPC_BUNDLE = 'PhxCPPC.kext'
+PHX_CPPC_HASHES = {
+    'PhxCPPC.kext/Contents/Info.plist': '49c4a62ebd0fef0c98e2c25c7767e1632c4ecc35f6f125cc3f2fc917ebc986c3',
+    'PhxCPPC.kext/Contents/MacOS/PhxCPPC': 'f23d886fbc78a6518820ff6c1c42414ef5d52d21eed37799a1f0e47a4572af55',
+    'PhxCPPC.kext/Contents/_CodeSignature/CodeResources': '6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b',
+}
+PHX_CPPC_PMF_SYMBOLS = (
+    b'phx_pmf_supported', b'phx_pmf_dytc_ver', b'phx_pmf_dytc_status',
+    b'phx_pmf_dytc_mode', b'phx_pmf_dytc_reassert', b'phx_pmf_alib_mw',
+)
+PHX_CPPC_CACHE_MARKER = b'cached; refreshed at most once per 5000 ms'
 
 # Wave 9B live baseline (2026-12-21): the boot EFI carries the kKextBuild=36
 # driver with the 256-entry OID sysctl table (139/256 OIDs live, adding five
@@ -110,9 +133,9 @@ MAIN_BUNDLES = {
     'RealtekCardReaderFriend.kext': ('science.firewolf.rtsf', '1.0.5'),
     'NMTrust.kext': ('com.nullarc.NMTrust', '1.0.0'),
     'VirtualSMC.kext': ('as.vit9696.VirtualSMC', '1.3.9'),
-    SMC_PHX_SENSOR_BUNDLE: ('com.nullarc.SMCPhxSensor', '1.0.0'),
+    SMC_PHX_SENSOR_BUNDLE: ('com.nullarc.SMCPhxSensor', '1.2.1'),
     'PhxBringup.kext': ('org.drip.PhxBringup', '1.0.0'),
-    'PhxCPPC.kext': ('org.drip.PhxCPPC', '1.0.2'),
+    'PhxCPPC.kext': ('org.drip.PhxCPPC', '1.0.4'),
     'AppleALC.kext': ('as.vit9696.AppleALC', '1.9.9'),
     'SimpleHDA.kext': ('cn.laobamac.SimpleHDA', '1.0.1'),
     'AppleMCEReporterDisabler.kext': ('org.xlnc.disabler.MCEReporter', '1.2'),
@@ -387,18 +410,24 @@ def validate_card_reader_bundles(oc):
 
 
 def validate_phx_sensor_bundles(oc):
-    """Pin the Wave 9B live-verified PhxBringup/SMCPhxSensor binaries and the read-only sensor contract."""
+    """Pin the Wave 14E live-verified PhxBringup/SMCPhxSensor binaries and the read-only sensor contract."""
     for relative, digest in SMC_PHX_SENSOR_HASHES.items():
         assert hashlib.sha256((Path(oc) / 'Kexts' / relative).read_bytes()).hexdigest() == digest, \
             ('SMCPhxSensor live-verified hash mismatch', relative)
     info = bundle_info(oc, SMC_PHX_SENSOR_BUNDLE)
-    assert (info['CFBundleIdentifier'], info['CFBundleVersion']) == ('com.nullarc.SMCPhxSensor', '1.0.0')
+    assert (info['CFBundleIdentifier'], info['CFBundleVersion']) == ('com.nullarc.SMCPhxSensor', '1.2.1')
+    assert info['CFBundleShortVersionString'] == '1.2.1'
     assert info['OSBundleLibraries']['as.vit9696.VirtualSMC'], 'SMCPhxSensor is a VirtualSMC plugin'
     assert info['OSBundleLibraries']['as.vit9696.Lilu'], 'SMCPhxSensor requires Lilu'
     binary = (Path(oc) / 'Kexts' / SMC_PHX_SENSOR_BUNDLE / 'Contents/MacOS/SMCPhxSensor').read_bytes()
     assert binary.lower().count(b'wrmsr') == 0, 'SMCPhxSensor must never write MSRs'
     for key in SMC_PHX_SENSOR_KEYS:
         assert key in binary, ('SMCPhxSensor AppleSMC key missing from image', key.decode())
+    for key in SMC_PHX_SENSOR_FAN_KEYS:
+        assert key in binary, ('SMCPhxSensor fan key missing from image', key.decode())
+    # 1.2.1 GPU power is a 4-byte `flt ` value; fan RPM keys use the SMC `fpe2` type.
+    assert SMC_PHX_SENSOR_GPU_POWER_TYPE in binary, 'SMCPhxSensor GPU power must advertise the 4-byte flt type'
+    assert SMC_PHX_SENSOR_FAN_TYPE in binary, 'SMCPhxSensor fan keys must advertise the fpe2 type'
     with (Path(oc) / 'Kexts' / SMC_PHX_SENSOR_BUNDLE / 'Contents/MacOS/SMCPhxSensor').open('rb') as stream:
         assert struct.unpack('<II', stream.read(8)) == (0xFEEDFACF, 0x01000007), 'expected x86_64 Mach-O'
     bringup = Path(oc) / 'Kexts/PhxBringup.kext/Contents/MacOS/PhxBringup'
@@ -420,6 +449,26 @@ def validate_phx_sensor_bundles(oc):
         assert symbol in image, ('PhxBringup SMU13 throttler OID missing from image', symbol.decode())
     assert PHX_BRINGUP_OID_TABLE_MARKER in image, 'PhxBringup 256-entry OID sysctl table missing from image'
     assert b'powerLimitApply' not in image, 'the gated power-limit transmit path must not be compiled in'
+
+
+def validate_phx_cppc_bundle(oc):
+    """Pin the Wave 14B live-verified PhxCPPC 1.0.4 PMF/CPPC build and its runtime guard."""
+    for relative, digest in PHX_CPPC_HASHES.items():
+        assert hashlib.sha256((Path(oc) / 'Kexts' / relative).read_bytes()).hexdigest() == digest, \
+            ('PhxCPPC live-verified hash mismatch', relative)
+    info = bundle_info(oc, PHX_CPPC_BUNDLE)
+    assert (info['CFBundleIdentifier'], info['CFBundleVersion']) == ('org.drip.PhxCPPC', '1.0.4')
+    assert info['CFBundleShortVersionString'] == '1.0.4'
+    # 1.0.4 keeps the runtime ACPI PMF guard (VPC0.DYTC + _SB.ALIB(0x0C)) and
+    # caches dytc_status so a query refreshes at most once per 5000 ms.
+    image = (Path(oc) / 'Kexts' / PHX_CPPC_BUNDLE / 'Contents/MacOS/PhxCPPC').read_bytes()
+    for symbol in PHX_CPPC_PMF_SYMBOLS:
+        assert symbol in image, ('PhxCPPC PMF sysctl missing from image', symbol.decode())
+    assert PHX_CPPC_CACHE_MARKER in image, 'PhxCPPC cached dytc_status marker missing from image'
+    for name in (b'VPC0', b'DYTC', b'ALIB'):
+        assert name in image, ('PhxCPPC PMF guard name missing from image', name.decode())
+    with (Path(oc) / 'Kexts' / PHX_CPPC_BUNDLE / 'Contents/MacOS/PhxCPPC').open('rb') as stream:
+        assert struct.unpack('<II', stream.read(8)) == (0xFEEDFACF, 0x01000007), 'expected x86_64 Mach-O'
 
 
 def validate_dytc_50w_table(oc):
@@ -660,6 +709,7 @@ def validate(root):
     validate_main_baseline(main, oc)
     validate_card_reader_bundles(oc)
     validate_phx_sensor_bundles(oc)
+    validate_phx_cppc_bundle(oc)
     validate_dytc_50w_table(oc)
     ax210 = load_plist(root / 'variants/ax210-tahoe/config.plist')
     validate_ax210_profile(main, ax210)

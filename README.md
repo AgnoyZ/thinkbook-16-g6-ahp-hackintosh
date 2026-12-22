@@ -1,6 +1,6 @@
 # ThinkBook 16 G6+ AHP 黑苹果实验 EFI
 
-> 状态截至 2026-12-21：`EFI/` 为 **Wave 9B / NullArc v0.11.0 候选实机验收版**——`PhxBringup.kext` 1.0.0（UUID `3D16E706`，`kKextBuild=36`，256 项 OID 表、实机 139/256 OID 在线，新增 5 个只读 SMU13 ThrottlerStatus OID；GFXOFF 默认关闭）、`SMCPhxSensor.kext` 1.0.0（UUID `5425B172`）、`PhxCPPC.kext` 1.0.2（UUID `C21B84A9`）、`NMTrust.kext` 1.0.0（UUID `E5E800F4`）；OpenCore 1.0.8 RELEASE、`Misc.Debug.Target=0`、RTS522A 读卡器、7 个 SMC 键全部在线；`boot-args` 不含 `phxdebug=1`，SIP 收窄为 `0x803`。Stage S2 实机验收：7+1 故障计数全 0、`nullarc_health_check.py --strict` 8/8 PASS、Metal 探针 100% 像素精确（G2/Present 按 fail-closed 回退 RADV）；GFXOFF A/B 仅安全项 PASS（活跃桌面未进入 GFXOFF，`edc_gfx_max_consec=4`），`PHX_GFXOFF=0` 保持默认关闭。详见 `docs/STATUS.md`。
+> 状态截至 2026-12-23：`EFI/` 为 **Wave 14E / NullArc v0.12.0 实机验收版**——`PhxBringup.kext` 1.0.0（UUID `3D16E706`，`kKextBuild=36`，256 项 OID 表、实机 139/256 OID 在线，新增 5 个只读 SMU13 ThrottlerStatus OID；GFXOFF 默认关闭）、`SMCPhxSensor.kext` 1.2.1（UUID `C2B91AF3`，0 `wrmsr`，4 字节 `flt ` `PCPG`/`PG0R`，`TG0D`/`TG0P`，双 ThinkBook EC 风扇 `FNum=2`、空闲 0 RPM 稳定）、`PhxCPPC.kext` 1.0.4（UUID `ECE7997D`，运行时 ACPI PMF 守卫 `VPC0.DYTC` + `ALIB(0x0C)`，缓存 `dytc_status`）、`NMTrust.kext` 1.0.0（UUID `E5E800F4`）；OpenCore 1.0.8 RELEASE、`Misc.Debug.Target=0`、RTS522A 读卡器、11 个 SMC 键与双风扇在线；`boot-args` 不含 `phxdebug=1`，SIP 收窄为 `0x803`。Wave 14E Stage S2 实机验收 **PASS**：21/21 故障检查点干净（WindowServer PID 204 不变、8 项故障计数全 0）、`nullarc_health_check.py --strict` 8/8 PASS、Case A 60/60 native draws / 0 RADV fallback、`surfshare_live_end == 0`；用户态 `NVMTLDriver` 6730A68A、`PhxAccel` 0.3 FCEA4C07、9-CDHash `NMTrustList` a263d17e 不在本 EFI 仓库内。详见 `docs/STATUS.md`。
 > 仓库副本已清空全部 SMBIOS 标识（序列号、MLB、UUID、ROM）。部署前必须填写自己的标识，不能原样覆盖个人启动配置。
 > 本分支另含 Darwin 专用的 `SSDT-DYTC-50W`（开机 50W DUAP 解锁 + `ALIB(0x0C)` 45W SMU13 限幅）与一条精确 SSDT `DINI→XINI` 重命名补丁；已实机重启验证：持续 50W、全核 4.14–4.17 GHz，`CPPC_BOOST=1` 下不触发 545 MHz 迟滞悬崖。
 > 睡眠/休眠、外接显示、硬件视频编解码、FairPlay 等仍未验证，见“工作与限制”。
@@ -14,7 +14,7 @@
 
 ## 目录
 
-- `EFI/`：Wave 9B / NullArc v0.11.0 候选实机验收的 OpenCore 1.0.8 RELEASE 版（Tahoe 26.7.2 + Radeon 780M NullArc + RTS522A 读卡器 + SMCPhxSensor），已脱敏，不含任何禁用 Kernel/ACPI 条目。
+- `EFI/`：Wave 14E / NullArc v0.12.0 实机验收的 OpenCore 1.0.8 RELEASE 版（Tahoe 26.7.2 + Radeon 780M NullArc + RTS522A 读卡器 + SMCPhxSensor），已脱敏，不含任何禁用 Kernel/ACPI 条目。
 - `EFI/OC/ACPI/SSDT-DYTC-50W.dsl` / `.aml`：Darwin 专用开机功耗解锁——进入 `DUAP`（AC 50W SPL / 50W sPPT / 65W fPPT），复用固件原生 `VPC0.DYTC`，再用本机固件原生 `\_SB.ALIB(0x0C)` 把 SMU13 的 `STAPM = fPPT = sPPT` 限到 45000 mW（比 EC 50W 墙低 5W），不直接写 EC。必须配合 `config.plist` 中那条 `TableSignature=SSDT`、`OemTableId=CB-01   ` 的精确 `DINI→XINI` 重命名补丁。本机 `Fn+Q` 不产生 EC `_Q3E` 查询，因此不包含 `_Q3E` 处理器或对应补丁。
 - `variants/`：历史诊断节点与 2026-11-04 AX210 单项对照配置；当前主 EFI 已直接启用 Wi-Fi 和蓝牙，这些目录只作历史参考。
 - `tools/validate_repository.py`：离线 plist、标识、依赖引用、AML 校验和、Mach-O 架构、kext 冲突、固定哈希、OpenCore RELEASE 二进制与仓库卫生检查。
@@ -41,7 +41,7 @@
 | 键盘 / 触控板 | 实机工作：VoodooPS2 2.3.8 + VoodooI2C 2.9.1 + `SSDT-TPDF` 精确补丁 |
 | USB | 实机工作：USBToolBox + 21LG 13 端口 `UTBMap` + `ItlXhciKick` 1 ms xHCI kick |
 | 电池 / EC / NVMe / 关机 | 实机工作：VirtualSMC、SMCBatteryManager、`SSDT-EC-ThinkBook`、NVMeFix、S5 `_PTS(5)` 补丁 |
-| CPU 温度 / 功耗 | 实机工作：`SMCPhxSensor.kext` 1.0.0（`5425B172`，0 `wrmsr`），`TC0D/E/F/P` + `PCPC/PCPT/PSTR` 共 7 键在线，Wave 8 验收、Wave 9B 沿用 |
+| CPU 温度 / 功耗 / 风扇 | 实机工作：`SMCPhxSensor.kext` 1.2.1（`C2B91AF3`，0 `wrmsr`），`TC0D/E/F/P`、`TG0D/TG0P`、`PCPC/PCPT/PSTR` 与 4 字节 `flt ` `PCPG/PG0R` 共 11 键在线，`FNum=2`（`F0Ac`/`F1Ac` `fpe2`，空闲 0 RPM 稳定），Wave 14C 验收、Wave 14E 沿用 |
 | 性能模式（开机 50W） | 实机工作（2026-12-15 重启验证）：`SSDT-DYTC-50W` 解锁 `DUAP`，再由 `ALIB(0x0C)` 把 SMU13 限到 45W；持续 50W、全核 4.14–4.17 GHz（`CPPC_BOOST=1` / `CPPC_MAX=160` / `CPPC_EPP=160`），不触发 545 MHz 迟滞悬崖，0 ACPI/GPU 故障。`Fn+Q` 在本机不产生 EC `_Q3E` 查询，故不支持三档循环 |
 | SD 读卡器 | 实机工作：`RealtekCardReader.kext` 0.9.8 + `RealtekCardReaderFriend.kext` 1.0.5（`10ec:522a`），Wave 3 验收 |
 | 睡眠 / 休眠（S3/S0ix） | 未验证 |
@@ -53,9 +53,9 @@
 
 ## EFI 与 macOS 系统组件边界
 
-**EFI 内（本仓库同步）**：`PhxBringup.kext` 1.0.0 v2（build 36，UUID `3D16E706`，Item #48 加固版 + Item #90 只读 SMU13 STAPM 遥测 `debug.phx_pm_stapm_opn_mw`/`_cur_mw`，按瓦特读取；Wave 8 起为 256 项 OID 表，Wave 9B 实机 139/256 OID 在线并新增 5 个只读 SMU13 ThrottlerStatus OID；GFXOFF 默认关闭）、`SMCPhxSensor.kext` 1.0.0（VirtualSMC 只读 CPU 温度/功耗插件，`5425B172`）、`PhxCPPC.kext` 1.0.2（nullarc #21 AMD CPPC/EPP sysctls，`C21B84A9`）、`NMTrust.kext` 1.0.0（`E5E800F4`）、`ThinkBookPanelEDID.kext` 1.0.0（CSO1615 EDID）、`RealtekCardReader.kext` 0.9.8 + `RealtekCardReaderFriend.kext` 1.0.5（RTS522A）、`BrightnessKeys.kext` 1.0.4、`SSDT-PNLF.aml`、`DeviceProperties`（`phx-edid`）以及 `boot-args` 中的 `phx780m=1 phx_uma_vram=2`（Wave 3 起不再含 `phxdebug=1`）。
+**EFI 内（本仓库同步）**：`PhxBringup.kext` 1.0.0 v2（build 36，UUID `3D16E706`，Item #48 加固版 + Item #90 只读 SMU13 STAPM 遥测 `debug.phx_pm_stapm_opn_mw`/`_cur_mw`，按瓦特读取；Wave 8 起为 256 项 OID 表，Wave 9B 实机 139/256 OID 在线并新增 5 个只读 SMU13 ThrottlerStatus OID；GFXOFF 默认关闭）、`SMCPhxSensor.kext` 1.2.1（VirtualSMC 只读 CPU/GPU 温度与功耗、双风扇插件，`C2B91AF3`，0 `wrmsr`）、`PhxCPPC.kext` 1.0.4（nullarc #21/#196 AMD CPPC/EPP sysctls + 运行时 ACPI PMF 守卫 `VPC0.DYTC`/`ALIB(0x0C)` 与缓存 `dytc_status`，`ECE7997D`）、`NMTrust.kext` 1.0.0（`E5E800F4`）、`ThinkBookPanelEDID.kext` 1.0.0（CSO1615 EDID）、`RealtekCardReader.kext` 0.9.8 + `RealtekCardReaderFriend.kext` 1.0.5（RTS522A）、`BrightnessKeys.kext` 1.0.4、`SSDT-PNLF.aml`、`DeviceProperties`（`phx-edid`）以及 `boot-args` 中的 `phx780m=1 phx_uma_vram=2`（Wave 3 起不再含 `phxdebug=1`）。
 
-**不在 EFI 内，必须在 macOS 系统中按 nullarc 指南另行安装**：`PhxAccel.kext`（通过 AuxKC 加载）、`/Library/GPUBundles/NVMTLDriver.bundle`、Mesa RADV Vulkan 库、GPU 固件 / `mesboot`，以及可选的电源持久化 LaunchDaemon `/Library/LaunchDaemons/local.nullarc.phx-power-tune.plist`。
+**不在 EFI 内，必须在 macOS 系统中按 nullarc 指南另行安装**：`PhxAccel.kext`（0.3，UUID `FCEA4C07`，通过 AuxKC 加载）、`/Library/GPUBundles/NVMTLDriver.bundle`（UUID `6730A68A`）、9-CDHash `NMTrustList.kext`（CDHash `a263d17e`）、Mesa RADV Vulkan 库、GPU 固件 / `mesboot`，以及可选的电源持久化 LaunchDaemon `/Library/LaunchDaemons/local.nullarc.phx-power-tune.plist`。
 
 只启用 `PhxBringup.kext` 不等于完成图形加速安装；仓库不包含上述 macOS 用户态组件，也不包含 Apple 系统文件。
 

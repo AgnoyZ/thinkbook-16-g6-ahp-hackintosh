@@ -1,8 +1,8 @@
 # 组件清单
 
-本表对应 **2026-12-21 Wave 9B / NullArc v0.11.0 候选实机验收版** `EFI/OC/config.plist`：配置结构沿用 2026-12-15 Wave 3 Boot 1 & Boot 2 实机验收版（Tahoe 26.7.2（`25G332`）/ Darwin 25.6.0，ForbiddenItlwm + BTLEAdvFixup + Radeon 780M NullArc，OpenCore 1.0.8 RELEASE 二进制、关闭调试日志、无禁用条目、RTS522A 读卡器）；Wave 8 同步替换了 `PhxBringup.kext` 与 `SMCPhxSensor.kext` 二进制并更新 `Kernel/Add` 中 `SMCPhxSensor` 的注释，Wave 9B 同步仅替换 `PhxBringup.kext` 二进制，`config.plist` 未改动（实机 `config.plist` 与 Wave 8 逐字节一致，SHA-256 `5ee09ef5…315042`）；`boot-args` 不含 `phxdebug=1`，SIP `0x803`。版本与 Bundle ID 读取自各 bundle 的 `Contents/Info.plist`；`Arch`、`MinKernel`、`MaxKernel` 读取自 `Kernel/Add`。
+本表对应 **2026-12-23 Wave 14E / NullArc v0.12.0 实机验收版** `EFI/OC/config.plist`：配置结构沿用 2026-12-15 Wave 3 Boot 1 & Boot 2 实机验收版（Tahoe 26.7.2（`25G332`）/ Darwin 25.6.0，ForbiddenItlwm + BTLEAdvFixup + Radeon 780M NullArc，OpenCore 1.0.8 RELEASE 二进制、关闭调试日志、无禁用条目、RTS522A 读卡器）；Wave 8 同步替换了 `PhxBringup.kext` 与 `SMCPhxSensor.kext` 二进制并更新 `Kernel/Add` 中 `SMCPhxSensor` 的注释，Wave 9B 同步仅替换 `PhxBringup.kext` 二进制，Wave 14E 同步仅替换 `SMCPhxSensor.kext` 1.2.1（Wave 14C 实机部署）与 `PhxCPPC.kext` 1.0.4（Wave 14B 实机部署）二进制，`config.plist` 未改动（实机 `config.plist` 与 Wave 8 逐字节一致，SHA-256 `5ee09ef5…315042`；仓库脱敏副本 SHA-256 `09898376…2447a`，`Kernel/Add` 中两处 Comment 仍写 1.0.0/1.0.2，与实机一致）；`boot-args` 不含 `phxdebug=1`，SIP `0x803`。版本与 Bundle ID 读取自各 bundle 的 `Contents/Info.plist`；`Arch`、`MinKernel`、`MaxKernel` 读取自 `Kernel/Add`。
 
-`Kernel/Add`、`ACPI/Add`、`ACPI/Patch` 中**不再保留任何 `Enabled=false` 条目**；`tools/validate_repository.py` 会拒绝重新引入禁用条目。表中全部启用条目均已在实机验收中加载：Wave 3 的零故障、零 `phxdebug=1`、SIP `0x803`、7 个 SMCPhxSensor 传感器键在线与 RTS522A 读卡器可用继续沿用；Wave 8 实机基线中 `PhxBringup` 为 256 项 OID 表、134/256 OID 在线；Wave 9B 实机基线中 `PhxBringup` 为同一 256 项 OID 表、139/256 OID 在线（新增 5 个只读 SMU13 ThrottlerStatus OID）。
+`Kernel/Add`、`ACPI/Add`、`ACPI/Patch` 中**不再保留任何 `Enabled=false` 条目**；`tools/validate_repository.py` 会拒绝重新引入禁用条目。表中全部启用条目均已在实机验收中加载：Wave 3 的零故障、零 `phxdebug=1`、SIP `0x803` 与 RTS522A 读卡器可用继续沿用；Wave 8 实机基线中 `PhxBringup` 为 256 项 OID 表、134/256 OID 在线；Wave 9B 实机基线中 `PhxBringup` 为同一 256 项 OID 表、139/256 OID 在线（新增 5 个只读 SMU13 ThrottlerStatus OID）；Wave 14E 实机基线中 `SMCPhxSensor` 1.2.1 提供 11 个 AppleSMC 键与双风扇（`FNum=2`），`PhxCPPC` 1.0.4 运行时 PMF 守卫通过，7+1 故障计数全 0、`nullarc_health_check.py --strict` 8/8 PASS。
 
 | Kernel/Add 路径 | Bundle ID | Version | 状态 | Arch | MinKernel | MaxKernel |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -11,9 +11,9 @@
 | `RealtekCardReaderFriend.kext` | science.firewolf.rtsf | 1.0.5 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
 | `NMTrust.kext` | com.nullarc.NMTrust | 1.0.0 | 启用 | x86_64 | — | — |
 | `VirtualSMC.kext` | as.vit9696.VirtualSMC | 1.3.9 | 启用 | Any | — | — |
-| `SMCPhxSensor.kext` | com.nullarc.SMCPhxSensor | 1.0.0 | 启用 | x86_64 | — | — |
+| `SMCPhxSensor.kext` | com.nullarc.SMCPhxSensor | 1.2.1 | 启用 | x86_64 | — | — |
 | `PhxBringup.kext` | org.drip.PhxBringup | 1.0.0 | 启用 | x86_64 | 25.0.0 | — |
-| `PhxCPPC.kext` | org.drip.PhxCPPC | 1.0.2 | 启用 | x86_64 | 25.0.0 | — |
+| `PhxCPPC.kext` | org.drip.PhxCPPC | 1.0.4 | 启用 | x86_64 | 25.0.0 | — |
 | `AppleALC.kext` | as.vit9696.AppleALC | 1.9.9 | 启用 | Any | 19.0.0 | — |
 | `SimpleHDA.kext` | cn.laobamac.SimpleHDA | 1.0.1 | 启用 | x86_64 | 25.0.0 | 25.99.99 |
 | `AppleMCEReporterDisabler.kext` | org.xlnc.disabler.MCEReporter | 1.2 | 启用 | Any | — | — |
@@ -118,16 +118,29 @@ revpatch=cpuname,sbvmm ipc_control_port_options=0 -vi2c-force-polling alcid=11 p
 - `csr-active-config = 03080000`（SIP `0x803`，最小放宽），`SecureBootModel = Disabled`；`csr-active-config` 同时列入 `NVRAM/Delete`，确保注入值生效。AMFI 放行由 `NMTrust.kext` 承担，不使用 `AMFIPass.kext` 或 `amfi_get_out_of_my_way` 参数。`NVRAM Protections` 保持启用，Boot 2 实机验证 PASS。
 - `ExtendBTFeatureFlags = True`；`bluetoothExternalDongleFailed` 为 1 个零字节，`bluetoothInternalControllerInfo` 为 14 个零字节。
 
-## CPU 温度/功耗传感器（Wave 3 新增）
+## CPU 温度/功耗/风扇传感器（Wave 3 新增，Wave 14C 升级 1.2.1）
 
 | 组件 | 版本 | Bundle ID | 说明 |
 | --- | --- | --- | --- |
-| `SMCPhxSensor.kext` | 1.0.0 | `com.nullarc.SMCPhxSensor` | VirtualSMC 只读插件，UUID `5425B172-CAFB-32D7-846C-59A060F2F3CF`，二进制 SHA-256 `e74f5b29…760ec3` |
+| `SMCPhxSensor.kext` | 1.2.1 | `com.nullarc.SMCPhxSensor` | VirtualSMC 只读插件，UUID `C2B91AF3-E3A0-359F-AEF8-24EC9407E111`，二进制 SHA-256 `fd81cfe3…284588`，`Info.plist` SHA-256 `1b5d7537…7eeef2`，`CodeResources` SHA-256 `6686de10…29e9b` |
 
 - 只读契约：镜像内 0 处 `wrmsr`，不写 SMU/MP1 mailbox，不做任何 P-state 或 CPB 写操作。
-- 提供 7 个 AppleSMC 键：`TC0D`/`TC0E`/`TC0F`/`TC0P`（CPU 温度）与 `PCPC`/`PCPT`/`PSTR`（封装功耗）。
+- 提供 11 个 AppleSMC 键：`TC0D`/`TC0E`/`TC0F`/`TC0P`（CPU 温度，`sp78`）、`TG0D`/`TG0P`（GPU 温度，`sp78`）、`PCPC`/`PCPT`/`PSTR`（封装功耗，`sp96`）、`PCPG`/`PG0R`（GPU 功耗，4 字节 `flt `，与 `debug.phx_smc_gpu_mw` 逐样本一致）。
+- 风扇键：`FNum`（`ui8 `，空闲 0 RPM 时仍稳定 `2`）、`F0Ac`/`F1Ac`（`fpe2` RPM，与 `debug.phx_smc_fan0_rpm`/`fan1_rpm` 一致）、`F0ID`/`F1ID`（`CPU Fan` / `System Fan`）；另有 `F0Mn/F0Mx/F0Sf/F0Tg`、`F1Mn/F1Mx/F1Sf/F1Tg`、`F0Md/F1Md` 键。
+- 诊断 sysctl：`debug.phx_smc_temp_mc`、`_pkg_mw`、`_gpu_temp_mc`、`_gpu_mw`、`_samples`、`_errors`、`_fan_count`、`_fan0_rpm`、`_fan1_rpm`、`_fan_samples`、`_fan_errors`。
 - 加载顺序固定在 `VirtualSMC.kext` 之后、`PhxBringup.kext` 之前；`Arch=x86_64`，`MinKernel`/`MaxKernel` 为空以覆盖全部 Darwin 25 内核。
-- Boot 2 实机确认 7 个键全部在线；`codesign --deep --strict` PASS。
+- Wave 14C 实机验收（2026-12-22）：`fan_count=2`、`fan0=2200`/`fan1=1900` 旋转与空闲 0 RPM 两态均记录在案；官方 `Stats.app` 3.1.5 运行 0 SMC/IOKit 错误；Wave 14E 沿用；`codesign --verify --deep --strict` PASS。
+
+## AMD CPPC/EPP 与运行时 PMF 守卫（PhxCPPC 1.0.4）
+
+| 组件 | 版本 | Bundle ID | 说明 |
+| --- | --- | --- | --- |
+| `PhxCPPC.kext` | 1.0.4 | `org.drip.PhxCPPC` | nullarc #21/#196，UUID `ECE7997D-762A-3F75-A707-2724A2841753`，二进制 SHA-256 `f23d886f…572af55`，`Info.plist` SHA-256 `49c4a62e…bc986c3`，`CodeResources` SHA-256 `6686de10…29e9b` |
+
+- 保留 `debug.phx_cppc_*` AMD CPPC/EPP sysctls（`enable`/`epp`/`min`/`max`/`apply`/`boost`/`dump`），默认不改变任何状态，直到显式设置 `debug.phx_cppc_enable=1`。
+- 运行时 ACPI PMF 守卫：定位 `VPC0.DYTC` 与 `\_SB.ALIB`，提供 `debug.phx_pmf_supported`、`dytc_ver`、`dytc_status`、`dytc_mode`、`dytc_reassert`、`alib_mw`、`applies`、`errors`、`rejected`、`disarmed`、`last_err` 等只读 sysctl；`debug.phx_pmf_dytc_status` 为缓存值，最多每 5000 ms 刷新一次。
+- Wave 14B 实机验收（2026-12-22，Gate S2-1 PASS）：连续 5 次读取 `dytc_status` 耗时 3.7–9.96 ms（对比 Wave 13B 直接 ACPI 查询 0.27–3.63 s），`debug.phx_pmf_errors=0`、`_applies=0`，负载门控守护 0 次误触发；Wave 14E 沿用；`codesign --verify --deep --strict` PASS；`Arch=x86_64`，`MinKernel=25.0.0`。
+- `Kernel/Add` 中该条目的 Comment 仍写 `1.0.2`，因为实机 `config.plist` 在 Wave 14B/14C/14E 均未改动。
 
 2026-11-04 的 `variants/ax210-tahoe/` 与 `variants/ax210-bluetooth-official/` 是历史单项对照配置，不再是主配置状态；来源、哈希与边界见 [AX210-WIFI.md](AX210-WIFI.md) 和 [AX210-BLUETOOTH.md](AX210-BLUETOOTH.md)。
 
