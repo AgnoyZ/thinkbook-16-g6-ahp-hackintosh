@@ -26,7 +26,7 @@
 | --- | --- |
 | `PhxBringup.kext` | 1.0.0 v2，build 36（Item #48 加固版 + Item #90 SMU13 STAPM 遥测 + Wave 8 256 项 OID 表 + Wave 9B 5 个只读 SMU13 ThrottlerStatus OID），`kKextBuild=36`，UUID `3D16E706` |
 | `SMCPhxSensor.kext` | 1.2.1，VirtualSMC 只读 AMD Zen 4 CPU/GPU 温度与功耗 + 双风扇插件（`C2B91AF3`，0 `wrmsr`，`PCPG`/`PG0R` 4 字节 `flt `，`FNum=2`） |
-| `PhxCPPC.kext` | 1.0.4，nullarc #21/#196 AMD CPPC/EPP sysctls + 运行时 ACPI PMF 守卫（`VPC0.DYTC` + `ALIB(0x0C)`，缓存 `dytc_status`，`ECE7997D`） |
+| `PhxCPPC.kext` | 1.0.4，nullarc #21/#196 + PR #222 AMD CPPC/EPP sysctls + 运行时 ACPI PMF 守卫（`VPC0.DYTC` + `ALIB(0x0C)`，缓存 `dytc_status`，OEM DYTC 模式白名单 `{1=DUAP, 2=DUPF, 3=DUBT}`，`48ED9675`） |
 | `ThinkBookPanelEDID.kext` | 1.0.0，CSO1615 EDID |
 | `BrightnessKeys.kext` | 1.0.4 |
 | `SSDT-PNLF.aml` | 背光设备 |

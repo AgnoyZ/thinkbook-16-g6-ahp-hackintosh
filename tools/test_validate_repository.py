@@ -222,12 +222,17 @@ class RepositoryBaselineTests(unittest.TestCase):
                 validate_phx_sensor_bundles(oc)
 
     def test_phx_cppc_1_0_4_is_pinned(self):
-        """Wave 14B: PhxCPPC 1.0.4 keeps the runtime PMF guard and the cached dytc_status."""
-        from validate_repository import PHX_CPPC_CACHE_MARKER, PHX_CPPC_HASHES, PHX_CPPC_PMF_SYMBOLS
+        """Item 267: PhxCPPC 1.0.4 48ED9675 keeps the runtime PMF guard, cached dytc_status and OEM DYTC whitelist."""
+        from validate_repository import (
+            PHX_CPPC_CACHE_MARKER, PHX_CPPC_DYTC_MODE_MARKER, PHX_CPPC_HASHES,
+            PHX_CPPC_PMF_SYMBOLS, PHX_CPPC_UUID_BYTES,
+        )
         self.assertEqual(
             PHX_CPPC_HASHES['PhxCPPC.kext/Contents/MacOS/PhxCPPC'],
-            'f23d886fbc78a6518820ff6c1c42414ef5d52d21eed37799a1f0e47a4572af55',
+            '01c341e718e3c78b27e88fe49edc5537044dd0bf57601cd4ee49f1fa07c428fd',
         )
+        self.assertEqual(PHX_CPPC_UUID_BYTES.hex().upper(), '48ED9675DE9A37A8915A0607C3D7415E')
+        self.assertEqual(PHX_CPPC_DYTC_MODE_MARKER, b'DUPF')
         self.assertEqual(len(PHX_CPPC_PMF_SYMBOLS), 6)
         self.assertIn(b'5000 ms', PHX_CPPC_CACHE_MARKER)
         with tempfile.TemporaryDirectory() as directory:

@@ -50,15 +50,19 @@ SMC_PHX_SENSOR_FAN_KEYS = (b'FNum', b'F0Ac', b'F1Ac', b'F0ID', b'F1ID')
 SMC_PHX_SENSOR_GPU_POWER_TYPE = b'flt '
 SMC_PHX_SENSOR_FAN_TYPE = b'fpe2'
 
-# Wave 14B/14E live-verified (2026-12-22/23) PhxCPPC 1.0.4: runtime ACPI PMF
-# guard for VPC0.DYTC + _SB.ALIB(0x0C), with a cached dytc_status refreshed at
-# most once per 5000 ms.
+# Item 267 live-verified (2026-12-23 post-reboot) PhxCPPC 1.0.4 build
+# (Mach-O UUID 48ED9675-DE9A-37A8-915A-0607C3D7415E, from nullarc PR #222):
+# runtime ACPI PMF guard for VPC0.DYTC + _SB.ALIB(0x0C), cached dytc_status
+# refreshed at most once per 5000 ms, and the strict OEM DYTC reassert
+# whitelist {0=noop, 1=DUAP, 2=DUPF, 3=DUBT}.
 PHX_CPPC_BUNDLE = 'PhxCPPC.kext'
 PHX_CPPC_HASHES = {
     'PhxCPPC.kext/Contents/Info.plist': '49c4a62ebd0fef0c98e2c25c7767e1632c4ecc35f6f125cc3f2fc917ebc986c3',
-    'PhxCPPC.kext/Contents/MacOS/PhxCPPC': 'f23d886fbc78a6518820ff6c1c42414ef5d52d21eed37799a1f0e47a4572af55',
+    'PhxCPPC.kext/Contents/MacOS/PhxCPPC': '01c341e718e3c78b27e88fe49edc5537044dd0bf57601cd4ee49f1fa07c428fd',
     'PhxCPPC.kext/Contents/_CodeSignature/CodeResources': '6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b',
 }
+PHX_CPPC_UUID_BYTES = bytes.fromhex('48ED9675DE9A37A8915A0607C3D7415E')
+PHX_CPPC_DYTC_MODE_MARKER = b'DUPF'
 PHX_CPPC_PMF_SYMBOLS = (
     b'phx_pmf_supported', b'phx_pmf_dytc_ver', b'phx_pmf_dytc_status',
     b'phx_pmf_dytc_mode', b'phx_pmf_dytc_reassert', b'phx_pmf_alib_mw',
@@ -453,7 +457,7 @@ def validate_phx_sensor_bundles(oc):
 
 
 def validate_phx_cppc_bundle(oc):
-    """Pin the Wave 14B live-verified PhxCPPC 1.0.4 PMF/CPPC build and its runtime guard."""
+    """Pin the Item 267 live-verified PhxCPPC 1.0.4 (48ED9675) PMF/CPPC build and its runtime guard."""
     for relative, digest in PHX_CPPC_HASHES.items():
         assert hashlib.sha256((Path(oc) / 'Kexts' / relative).read_bytes()).hexdigest() == digest, \
             ('PhxCPPC live-verified hash mismatch', relative)
@@ -463,6 +467,8 @@ def validate_phx_cppc_bundle(oc):
     # 1.0.4 keeps the runtime ACPI PMF guard (VPC0.DYTC + _SB.ALIB(0x0C)) and
     # caches dytc_status so a query refreshes at most once per 5000 ms.
     image = (Path(oc) / 'Kexts' / PHX_CPPC_BUNDLE / 'Contents/MacOS/PhxCPPC').read_bytes()
+    assert image.count(PHX_CPPC_UUID_BYTES) == 1, 'PhxCPPC Mach-O UUID must be 48ED9675-DE9A-37A8-915A-0607C3D7415E'
+    assert PHX_CPPC_DYTC_MODE_MARKER in image, 'PhxCPPC OEM DYTC mode whitelist (DUPF) marker missing from image'
     for symbol in PHX_CPPC_PMF_SYMBOLS:
         assert symbol in image, ('PhxCPPC PMF sysctl missing from image', symbol.decode())
     assert PHX_CPPC_CACHE_MARKER in image, 'PhxCPPC cached dytc_status marker missing from image'
