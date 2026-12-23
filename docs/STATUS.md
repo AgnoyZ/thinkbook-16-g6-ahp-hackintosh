@@ -1,5 +1,15 @@
 # 测试记录
 
+## 2026-12-23：Item 267 实机验收同步——`PhxCPPC.kext` 1.0.4（UUID `48ED9675`）与 355B `SSDT-DYTC-50W.aml`（已同步仓库）
+
+- 目标：把 2026-12-23 22:19:52 CST 重启后实机验收通过的 `PhxCPPC.kext` 1.0.4（nullarc PR #222，Mach-O UUID `48ED9675-DE9A-37A8-915A-0607C3D7415E`）与 355 字节 `SSDT-DYTC-50W.aml`（SHA-256 `820a095a…dcec70`，PR #12 已合并）同步进仓库，并记录 Item 267 根因与 `DUPF` 持久化方案；`config.plist` 与 355B `SSDT-DYTC-50W.aml` 均不改动。
+- 仓库变更：`EFI/OC/Kexts/PhxCPPC.kext/Contents/MacOS/PhxCPPC` 由 `f23d886f…572af55`（UUID `ECE7997D-762A-3F75-A707-2724A2841753`，67,360 字节）替换为 `01c341e7…c428fd`（UUID `48ED9675-DE9A-37A8-915A-0607C3D7415E`，71,552 字节）；`Info.plist`（SHA-256 `49c4a62e…bc986c3`）与 `_CodeSignature/CodeResources`（SHA-256 `6686de10…29e9b`）与实机逐字节一致；`codesign --verify --deep --strict` PASS。`config.plist`（SHA-256 `09898376…2447a`）与 `EFI/OC/ACPI/SSDT-DYTC-50W.aml`（355 字节）零改动。
+- `PhxCPPC` 1.0.4 `48ED9675` 契约：保留 `debug.phx_cppc_*` 与运行时 ACPI PMF 守卫（`VPC0.DYTC` + `_SB.ALIB(0x0C)`，缓存 `dytc_status` 最多每 5000 ms 刷新）；`debug.phx_pmf_dytc_reassert` 采用严格 OEM 模式白名单 `{0=noop, 1=DUAP, 2=DUPF, 3=DUBT}`，越界或原始 DYTC 字返回 `EINVAL` 且不调用固件，计入 `rejected`；保留 1000 ms 冷却与连续 3 次失败 disarm。
+- Item 267 实机验收（`POST-REBOOT-AB-ACCEPTANCE.md`）：`PhxCPPC` `48ED9675` 在线、`PhxBringup` build 36、Wave 16 `nmtrust_hashes == 11`、`SSDT-39` 355B 哈希一致、DUAP `0x0021F501` / `stapm_cur=50`、`nullarc_health_check --strict` 8/8 PASS、`phx_log_dump` 0 error 行、8 项 GPU 故障计数全 0、`disk0s1` `Mounted: No`；`reassert=4` 返回 `EINVAL`（`rejected 0→1`、`applies 0`）。
+- Item 267 根因与持久化：移除 `PLVL` 后 DUAP 仍复现 `StapmCurrentLimit` 锯齿（50→8–40→50W）与 `SPL=1`；根因是 DUAP 的 OEM STT 参数集（`XSMU = [50000, 387, 455, 3832, 8960]`，`skin_temp` 约 43.1°C）。`DUPF`（`reassert=2`，`XSMU = [65000, 13, 512, 3751, 10880]`，`dytc_status=0x08212B01`，`dytc_mode=0x2B00`）在相同负载下 41/41s 稳定 `stapm_cur=65`、`SPL=0`，高负载（约 32W 均值、最高 66.3°C）同样平坦；`DUBT`（`reassert=3`）平坦但有效平台约 32W。最终采用 `phx-power-tune` 的 `DYTC_BOOT_MODE=dupf` 在开机时单次应用 `debug.phx_pmf_dytc_reassert=2` 并持久化（保持 `CPPC_MAX/EPP=160/160`、`CPPC_BOOST=1`、`PMF_WATCH_WRITE=0`）；`reassert=1`（`0x000FB001` + `0x00105001`）为已验证回退路径。355B `SSDT-DYTC-50W.aml` 保持不变。
+- 校验：`tools/validate_repository.py` 固定 `PhxCPPC` 1.0.4 `48ED9675` 二进制哈希、Mach-O UUID 与 `DUPF` 白名单标记；`tools/test_validate_repository.py` 回归同步更新；`python3 tools/validate_repository.py`、`tools/` 与 `tests/` 单元测试、`git diff --check` 全部通过。
+- 边界：100% 离线，零 `sudo`、零 EFI 挂载、零实机 ACPI/NVRAM/sysctl 写入；仅开 PR（`AgnoyZ/item267-sync-phxcppc-48ed9675`）等待机主审批合并，未部署到 ESP。
+
 ## 2026-12-23：Item 267 离线暂存与 PR——纯净 355B pre-ALIB `SSDT-DYTC-50W.aml`（移除非 OEM `PLVL` 0x05/0x06/0x07，未部署）
 
 - 目标：按 `CB01-ACPI-DEEP-RCA.md` §2.5/§4.4/§4.5 Option A，把 `EFI/OC/ACPI/SSDT-DYTC-50W.aml` 恢复为 355 字节纯净 pre-ALIB 版本（git `59bb774`，SHA-256 `820a095a…dcec70`），移除 425 字节基线（SHA-256 `c689f091…282d05`）中的非 OEM `PLVL` 17 字节包（tag `0x05/0x06/0x07` = 45000 mW）与 `\_SB.ALIB (0x0C, PLVL)` 调用；保留 `DINI → XINI`、`DYTC(0x000FB001)`、`DYTC(0x00105001)`（OEM DUAP 50W）。
