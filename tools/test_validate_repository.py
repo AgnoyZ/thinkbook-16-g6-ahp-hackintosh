@@ -13,7 +13,8 @@ from validate_repository import (
     check_identifiers, check_repository_hygiene, kernel_range,
     validate, validate_ax210_bundle, validate_ax210_profile,
     validate_bluetooth_bundles, validate_bluetooth_profile, validate_card_reader_bundles,
-    validate_dytc_50w_table, validate_kext_conflicts, validate_main_baseline, validate_phx_sensor_bundles,
+    validate_dytc_50w_table, validate_kext_conflicts, validate_main_baseline, validate_phx_cppc_bundle,
+    validate_phx_sensor_bundles,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -187,6 +188,48 @@ class RepositoryBaselineTests(unittest.TestCase):
             (oc / 'Kexts' / SMC_PHX_SENSOR_BUNDLE / 'Contents/MacOS/SMCPhxSensor').write_bytes(b'x')
             with self.assertRaisesRegex(AssertionError, 'SMCPhxSensor live-verified hash mismatch'):
                 validate_phx_sensor_bundles(oc)
+
+    def test_phx_sensor_1_2_1_is_pinned(self):
+        """Wave 14C: SMCPhxSensor 1.2.1 adds GPU power/fan keys on the read-only contract."""
+        from validate_repository import SMC_PHX_SENSOR_HASHES, SMC_PHX_SENSOR_KEYS
+        self.assertEqual(
+            SMC_PHX_SENSOR_HASHES['SMCPhxSensor.kext/Contents/MacOS/SMCPhxSensor'],
+            'fd81cfe39e1515c022e1d2185710d01f9f8333095001e66a3dd32929f2284588',
+        )
+        self.assertEqual(
+            SMC_PHX_SENSOR_HASHES['SMCPhxSensor.kext/Contents/Info.plist'],
+            '1b5d7537edb4f3e8d14603f1fac321c39b63670e2e55a75325157334ab7eeef2',
+        )
+        for key in (b'TG0D', b'TG0P', b'PCPG', b'PG0R'):
+            self.assertIn(key, SMC_PHX_SENSOR_KEYS)
+        with tempfile.TemporaryDirectory() as directory:
+            oc = Path(directory)
+            shutil.copytree(self.oc / 'Kexts' / SMC_PHX_SENSOR_BUNDLE, oc / 'Kexts' / SMC_PHX_SENSOR_BUNDLE)
+            shutil.copytree(self.oc / 'Kexts/PhxBringup.kext', oc / 'Kexts/PhxBringup.kext')
+            validate_phx_sensor_bundles(oc)
+            info = oc / 'Kexts' / SMC_PHX_SENSOR_BUNDLE / 'Contents/Info.plist'
+            original = info.read_bytes()
+            info.write_bytes(original.replace(b'<string>1.2.1</string>', b'<string>1.2.0</string>'))
+            with self.assertRaises(AssertionError):
+                validate_phx_sensor_bundles(oc)
+
+    def test_phx_cppc_1_0_4_is_pinned(self):
+        """Wave 14B: PhxCPPC 1.0.4 keeps the runtime PMF guard and the cached dytc_status."""
+        from validate_repository import PHX_CPPC_CACHE_MARKER, PHX_CPPC_HASHES, PHX_CPPC_PMF_SYMBOLS
+        self.assertEqual(
+            PHX_CPPC_HASHES['PhxCPPC.kext/Contents/MacOS/PhxCPPC'],
+            'f23d886fbc78a6518820ff6c1c42414ef5d52d21eed37799a1f0e47a4572af55',
+        )
+        self.assertEqual(len(PHX_CPPC_PMF_SYMBOLS), 6)
+        self.assertIn(b'5000 ms', PHX_CPPC_CACHE_MARKER)
+        with tempfile.TemporaryDirectory() as directory:
+            oc = Path(directory)
+            shutil.copytree(self.oc / 'Kexts/PhxCPPC.kext', oc / 'Kexts/PhxCPPC.kext')
+            validate_phx_cppc_bundle(oc)
+            binary = oc / 'Kexts/PhxCPPC.kext/Contents/MacOS/PhxCPPC'
+            binary.write_bytes(binary.read_bytes() + b'\0')
+            with self.assertRaisesRegex(AssertionError, 'PhxCPPC live-verified hash mismatch'):
+                validate_phx_cppc_bundle(oc)
 
     def test_phx_bringup_binary_is_pinned(self):
         from validate_repository import PHX_BRINGUP_BINARY_SHA256, PHX_BRINGUP_THROTTLER_SYMBOLS
