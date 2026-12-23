@@ -195,12 +195,13 @@ DYTC_Q3E_FIND = bytes.fromhex('141a5f51334500')
 DYTC_Q3E_REPLACE = bytes.fromhex('141a5851334500')
 DYTC_SSDT_TABLE_LENGTH = 50186
 
-# Item #90: the boot path also levels SMU13 to 45 W through this machine's own
-# firmware \_SB.ALIB(0x0C) packet handler (SSDT-5 "CB-01   " A032/A018). The
-# packet is 0x11 bytes: {0x05,0x06,0x07} = STAPM/fPPT/sPPT, each 0xAFC8
-# (45000 mW) little endian, 5 W under the EC DUAP 50 W wall.
-DYTC_ALIB_PACKET = bytes.fromhex('110005c8af000006c8af000007c8af0000')
-DYTC_ALIB_LEVEL_MW = 45000
+# Item 267: the boot table is the clean 355-byte pre-ALIB payload (git 59bb774).
+# The 425-byte Item #90 variant's non-OEM \_SB.ALIB(0x0C) 17-byte PLVL packet
+# (tags 0x05/0x06/0x07 = 45000 mW) is removed: CB-01 OEM ASL never sends those
+# tags and the RCA found no sustained effect on StapmCurrentLimit. Pin the exact
+# clean blob so the packet cannot silently return before live acceptance.
+DYTC_50W_AML_SIZE = 355
+DYTC_50W_AML_SHA256 = '820a095aed7c0d5b687fdf294e04b4a4099bc05922f996bf87e0531ba9dcec70'
 
 
 def load_plist(path):
@@ -472,7 +473,7 @@ def validate_phx_cppc_bundle(oc):
 
 
 def validate_dytc_50w_table(oc):
-    """Pin the live-verified 50 W boot payload and prove it only forwards to DYTC."""
+    """Pin the clean 355-byte pre-ALIB 50 W boot payload and prove it only forwards to DYTC."""
     dsl = Path(oc) / 'ACPI/SSDT-DYTC-50W.dsl'
     aml = Path(oc) / 'ACPI/SSDT-DYTC-50W.aml'
     assert dsl.is_file(), 'SSDT-DYTC-50W.dsl source must ship with the AML'
@@ -486,31 +487,25 @@ def validate_dytc_50w_table(oc):
     # DYTC command DWORDs, little endian: clear MMC override, then DUAP 50 W.
     for command in ('01b00f00', '01501000'):
         assert bytes.fromhex(command) in data, ('SSDT-DYTC-50W.aml missing DYTC command', command)
-    # Item #90: the exact ALIB(0x0C) 45 W packet must be byte-identical in the
-    # AML, and the leveling must sit 5 W below the EC DUAP 50 W wall.
-    assert DYTC_ALIB_PACKET in data, 'SSDT-DYTC-50W.aml missing the ALIB(0x0C) 45 W packet'
-    assert b'ALIB' in data and b'PLVL' in data, 'SSDT-DYTC-50W.aml missing the ALIB call or its packet name'
-    for tag, value in ((b'\x05', DYTC_ALIB_LEVEL_MW), (b'\x06', DYTC_ALIB_LEVEL_MW), (b'\x07', DYTC_ALIB_LEVEL_MW)):
-        assert value.to_bytes(4, 'little') in DYTC_ALIB_PACKET, ('ALIB tag missing its 45 W value', tag)
+    # Item 267: no non-OEM ALIB(0x0C) PLVL packet may ship in the clean table.
+    assert b'ALIB' not in data and b'PLVL' not in data, \
+        'SSDT-DYTC-50W.aml must not carry the removed ALIB(0x0C) PLVL packet'
+    assert len(data) == DYTC_50W_AML_SIZE, ('SSDT-DYTC-50W.aml size drifted', len(data))
+    assert hashlib.sha256(data).hexdigest() == DYTC_50W_AML_SHA256, 'SSDT-DYTC-50W.aml hash drifted'
     source = dsl.read_text(encoding='utf-8')
     assert '_OSI ("Darwin")' in source
     assert 'Serialized' in source
     for command in ('0x000FB001', '0x00105001'):
         assert command in source, ('SSDT-DYTC-50W.dsl missing DYTC command', command)
-    assert 'External (_SB_.ALIB, MethodObj)' in source, 'SSDT-DYTC-50W.dsl must declare \\_SB.ALIB externally'
-    assert '\\_SB.ALIB (0x0C, PLVL)' in source, 'SSDT-DYTC-50W.dsl must call ALIB(0x0C, PLVL)'
-    # The packet must be a scope-level Name, not a per-call object inside the
-    # Serialized method (that placement compiles with an iasl Remark 2173).
-    assert re.search(r'Name \(PLVL, Buffer \(0x11\)', source), 'PLVL must stay a 0x11-byte named buffer'
-    method = source[source.index('Method (DINI'):]
-    assert 'Name (PLVL' not in method, 'PLVL must be declared at scope level, not inside DINI'
-    assert DYTC_ALIB_LEVEL_MW < 50000, 'ALIB leveling must stay below the EC DUAP 50 W wall'
-    # Only the boot-time DUAP unlock ships; no DUPF/DUBT Fn+Q transitions.
-    # Comments are stripped first so the history note may name the retired path.
+    assert 'PLVL' not in source, 'SSDT-DYTC-50W.dsl must not declare or call the removed PLVL packet'
+    assert 'External (_SB_.ALIB, MethodObj)' not in source, \
+        'SSDT-DYTC-50W.dsl must not import \\_SB.ALIB'
+    # Only the boot-time DUAP unlock ships; no DUPF/DUBT Fn+Q transitions or
+    # ALIB leveling. Comments are stripped first so history notes may name them.
     code = re.sub(r'/\*.*?\*/', '', source, flags=re.S)
     code = '\n'.join(line.split('//', 1)[0] for line in code.splitlines())
-    for retired in ('0x0012B001', '0x0013B001', '_Q3E', 'XQ3E'):
-        assert retired not in code, ('SSDT-DYTC-50W.dsl still references the retired Fn+Q path', retired)
+    for retired in ('0x0012B001', '0x0013B001', '_Q3E', 'XQ3E', 'ALIB', 'PLVL'):
+        assert retired not in code, ('SSDT-DYTC-50W.dsl still references the removed/retired path', retired)
     # The bridge must never open-code EC writes; it only forwards to DYTC/XINI.
     assert 'ECFM' not in source and 'ECIM' not in source and 'CITS' not in source
 

@@ -61,7 +61,7 @@
 | `SSDT-USBX.aml` | 启用 | 由 ThinkBook ACPI 生成的 USB 供电属性 |
 | `SSDT-EC-ThinkBook.aml` | 启用 | 21LG：在已验证的 `PCI0.LPC0` 下为 Darwin 提供假 EC，保留真实 EC0 |
 | `SSDT-TPDF.aml` | 启用 | 仅 ELAN06FA：Darwin 下绕过 Windows TPOS 条件，保留 TPID 选择器与非 Darwin 原状态 |
-| `SSDT-DYTC-50W.aml` | 启用 | Darwin 专用开机功耗解锁：进入 `DUAP`（AC 50W SPL / 50W sPPT / 65W fPPT）；调用固件原生 `VPC0.DYTC`，随后 `\_SB.ALIB(0x0C)` 把 SMU13 `STAPM = fPPT = sPPT` 限到 45000 mW（比 EC 50W 墙低 5W）。实机重启验证：持续 50W、全核 4.14–4.17 GHz、`CPPC_BOOST=1` 下无 545 MHz 迟滞悬崖 |
+| `SSDT-DYTC-50W.aml` | 启用 | Darwin 专用开机功耗解锁：进入 `DUAP`（AC 50W SPL / 50W sPPT / 65W fPPT）；调用固件原生 `VPC0.DYTC`（`0x000FB001` + `0x00105001`）。Item 267 起恢复为 355 字节纯净 pre-ALIB 版本（SHA-256 `820a095a…dcec70`），移除 425 字节版本的 `\_SB.ALIB(0x0C)` 45W 限幅包，待实机单次重启 A/B 验收；50W DUAP 解锁已实机重启验证：持续 50W、全核 4.14–4.17 GHz、`CPPC_BOOST=1` 下无 545 MHz 迟滞悬崖 |
 
 ## 启用的 ACPI patch
 
@@ -69,9 +69,9 @@
 2. ELAN06FA 精确 33 字节 `TPDF._STA -> XSTA`：`TableSignature=DSDT`、`Count=1`，`Find[2:6] == b'_STA'`、`Replace[2:6] == b'XSTA'`，其余字节一致；必须配合 `SSDT-TPDF.aml`。
 3. DYTC 精确 8 字节 `VPC0.DINI -> XINI`：`TableSignature=SSDT`、`OemTableId=CB-01   `、`TableLength=50186`、`Count=1`，`Find=144f1544494e4908`、`Replace=144f1558494e4908`；仅在 `SSDT-1.aml` 全局命中 1 次（44 张固件 AML 表中）。
 
-第 3 条必须与 `SSDT-DYTC-50W.aml` 同时启用：补丁把固件 `DINI` 改名为 `XINI`（保留原逻辑），SSDT 再提供 Darwin 下的 `DINI` 入口——先调用原 `XINI`，再清除 BIOS MMC 覆盖并执行 `DYTC(0x000FB001)`、`DYTC(0x00105001)`（`ITSM=0x05`，DUAP），最后以 `If (CondRefOf (\_SB.ALIB))` 守卫调用 `\_SB.ALIB (0x0C, PLVL)`。
+第 3 条必须与 `SSDT-DYTC-50W.aml` 同时启用：补丁把固件 `DINI` 改名为 `XINI`（保留原逻辑），SSDT 再提供 Darwin 下的 `DINI` 入口——先调用原 `XINI`，再清除 BIOS MMC 覆盖并执行 `DYTC(0x000FB001)`、`DYTC(0x00105001)`（`ITSM=0x05`，DUAP）。
 
-`PLVL` 是 `Scope (\_SB.PCI0.LPC0.EC0.VPC0)` 下的 0x11 字节 `Name`：`{0x11,0x00}` 长度头加三组 `{tag, u32 mW}`，tag `0x05/0x06/0x07` = STAPM/fPPT/sPPT，值均为 `0xC8 0xAF 0x00 0x00`（45000 mW）。固件 `SSDT-5`（`CB-01   `）的 `ALIB(0x0C)` 分支把这些 tag 经 `A032`→`A018` 写入 SMU13；OEM 的 `DUAP()` 在 AC 下本身也使用 45000 mW，因此该值来自 OEM 表。45000 mW 比 EC `DUAP` 的 50W 墙低 5W，使多核突发先被 SMU13 平滑限幅，不触发 EC 的 545 MHz 迟滞悬崖。
+Item 267 离线阶段已将 `SSDT-DYTC-50W.aml` 恢复为 355 字节纯净 pre-ALIB 版本（git `59bb774`，SHA-256 `820a095a…dcec70`）：不再包含 425 字节版本（Item #90）的 `PLVL` 0x11 字节包与 `\_SB.ALIB (0x0C, PLVL)` 调用。RCA（`CB01-ACPI-DEEP-RCA.md` §2.5/§4.4）确认 tag `0x05/0x06/0x07` 不是 CB-01 OEM 路径、实机探针未观察到对 `StapmCurrentLimit` 的持续影响，故按 Option A 移除；该 355 字节表待机主批准后单次重启 A/B 验收，`config.plist` 无需改动。
 
 已退役（Plan A，2026-12-15 实机）：原 `SSDT-DYTC-FnQ.aml` 与第 4 条 `EC0._Q3E -> XQ3E` 精确补丁。实机重启证明开机 50W 解锁生效，但本机 `Fn+Q` 不产生 EC `_Q3E` 查询，`_Q3E` 处理器与对应重命名补丁无法触发，故一并移除，只保留干净的开机 50W 路径。
 

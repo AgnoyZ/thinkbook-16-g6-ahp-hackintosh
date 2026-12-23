@@ -87,10 +87,13 @@ class RepositoryBaselineTests(unittest.TestCase):
     def test_dytc_50w_table_is_consistent(self):
         validate_dytc_50w_table(self.oc)
 
-    def test_dytc_50w_table_pins_alib_leveling(self):
-        """Item #90: the ALIB(0x0C) 45 W packet is pinned in the AML and DSL."""
-        from validate_repository import DYTC_ALIB_PACKET
-        self.assertEqual(DYTC_ALIB_PACKET.hex(), '110005c8af000006c8af000007c8af0000')
+    def test_dytc_50w_table_pins_clean_pre_alib_blob(self):
+        """Item 267: pin the 355-byte pre-ALIB table and reject PLVL/ALIB reintroduction."""
+        from validate_repository import DYTC_50W_AML_SHA256, DYTC_50W_AML_SIZE
+        self.assertEqual(DYTC_50W_AML_SIZE, 355)
+        self.assertEqual(
+            DYTC_50W_AML_SHA256,
+            '820a095aed7c0d5b687fdf294e04b4a4099bc05922f996bf87e0531ba9dcec70')
         with tempfile.TemporaryDirectory() as directory:
             oc = Path(directory)
             (oc / 'ACPI').mkdir(parents=True)
@@ -99,14 +102,19 @@ class RepositoryBaselineTests(unittest.TestCase):
             validate_dytc_50w_table(oc)
             aml = oc / 'ACPI/SSDT-DYTC-50W.aml'
             data = aml.read_bytes()
-            aml.write_bytes(data.replace(DYTC_ALIB_PACKET, b'\x00' * len(DYTC_ALIB_PACKET)))
-            with self.assertRaisesRegex(AssertionError, 'missing the ALIB'):
+            aml.write_bytes(data + b'ALIB')
+            with self.assertRaisesRegex(AssertionError, 'must not carry the removed ALIB'):
+                validate_dytc_50w_table(oc)
+            aml.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
+            with self.assertRaisesRegex(AssertionError, 'hash drifted'):
                 validate_dytc_50w_table(oc)
             aml.write_bytes(data)
             dsl = oc / 'ACPI/SSDT-DYTC-50W.dsl'
             source = dsl.read_text(encoding='utf-8')
-            dsl.write_text(source.replace('\\_SB.ALIB (0x0C, PLVL)', '\\_SB.ALIB (0x0C, XSMU)'), encoding='utf-8')
-            with self.assertRaisesRegex(AssertionError, 'must call ALIB'):
+            dsl.write_text(source.replace(
+                'Method (DINI, 0, Serialized)',
+                'Name (PLVL, Buffer (0x11) {})\n        Method (DINI, 0, Serialized)'), encoding='utf-8')
+            with self.assertRaisesRegex(AssertionError, 'must not declare or call the removed PLVL'):
                 validate_dytc_50w_table(oc)
 
     def test_main_baseline_rejects_disabled_kernel_entry(self):
