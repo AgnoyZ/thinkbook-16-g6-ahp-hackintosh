@@ -1,5 +1,14 @@
 # 测试记录
 
+## 2026-12-23：Item 267 离线暂存与 PR——纯净 355B pre-ALIB `SSDT-DYTC-50W.aml`（移除非 OEM `PLVL` 0x05/0x06/0x07，未部署）
+
+- 目标：按 `CB01-ACPI-DEEP-RCA.md` §2.5/§4.4/§4.5 Option A，把 `EFI/OC/ACPI/SSDT-DYTC-50W.aml` 恢复为 355 字节纯净 pre-ALIB 版本（git `59bb774`，SHA-256 `820a095a…dcec70`），移除 425 字节基线（SHA-256 `c689f091…282d05`）中的非 OEM `PLVL` 17 字节包（tag `0x05/0x06/0x07` = 45000 mW）与 `\_SB.ALIB (0x0C, PLVL)` 调用；保留 `DINI → XINI`、`DYTC(0x000FB001)`、`DYTC(0x00105001)`（OEM DUAP 50W）。
+- 离线校验：`iasl 20200925` 从 `59bb774` DSL 编译 0 Errors / 0 Warnings / 0 Remarks / 0 Optimizations，AML 355 字节且与 `59bb774` blob 逐字节一致（`cmp` 干净，校验和 `0x15`）；425 字节版本反汇编对比确认差异仅为 `External (_SB_.ALIB)`、`Name (PLVL, Buffer (0x11))` 与 `If (CondRefOf (\_SB.ALIB)) { \_SB.ALIB (0x0C, PLVL) }` 三处。
+- `config.plist` 零改动：`ACPI/Add` 仍为 `SSDT-DYTC-50W.aml`（启用），`ACPI/Patch` 的 `DINI→XINI`（`TableSignature=SSDT`、`OemTableId=CB-01   `、`TableLength=50186`、`Count=1`、`144f1544494e4908`→`144f1558494e4908`）与 `boot-args`（SHA-256 `beb01e5f…22b9`）均不变；仓库 `config.plist` SHA-256 保持 `09898376…2447a`。`PhxCPPC.kext` 未改动：1.0.4，Mach-O UUID `ECE7997D-762A-3F75-A707-2724A2841753`，二进制 SHA-256 `f23d886f…572af55`，与实机 Wave 14E 一致；Item 267 扩展 `PhxCPPC`（PR #214 修复 + 模式白名单 `{1=DUAP, 2=DUPF, 3=DUBT}`）将在实机验收后另行同步。
+- 仓库变更：恢复 `EFI/OC/ACPI/SSDT-DYTC-50W.{aml,dsl}`；`tools/validate_repository.py` 改为固定 355 字节干净 blob 并拒绝 `PLVL`/`ALIB(0x0C)` 重新进入；`tools/test_validate_repository.py` 回归同步更新；更新 `README.md`、`docs/COMPONENTS.md` 与本条记录。
+- 离线暂存：`/Users/Shared/nullarc-item267-stage-20261223/`（`SSDT-DYTC-50W.aml` 355B、`SSDT-DYTC-50W.aml.baseline-425b` 425B、`SSDT-SHA256SUMS.txt`、`STAGE-SSDT-REPORT.md`）。
+- 边界：100% 离线，零 `sudo`、零 EFI 挂载、零实机 ACPI/NVRAM/sysctl 写入；仅开 PR（`AgnoyZ/item267-ssdt-dytc-50w-no-plvl`）等待机主审批，未合并、未部署到 ESP；实际安装与回滚步骤见暂存目录 `STAGE-SSDT-REPORT.md` §6（未执行）。
+
 ## 2026-12-23：Wave 14E / NullArc v0.12.0 实机基线同步（已同步仓库）
 
 - 目标：把 Wave 14B 实机部署的 `PhxCPPC.kext` 1.0.4 与 Wave 14C 实机部署的 `SMCPhxSensor.kext` 1.2.1（Wave 14E Stage S2 再次确认在线）同步进仓库，同时保持仓库 SMBIOS 脱敏占位与 `config.plist` 不变。
