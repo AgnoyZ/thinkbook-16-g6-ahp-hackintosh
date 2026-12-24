@@ -69,14 +69,19 @@ PHX_CPPC_PMF_SYMBOLS = (
 )
 PHX_CPPC_CACHE_MARKER = b'cached; refreshed at most once per 5000 ms'
 
-# Wave 9B live baseline (2026-12-21): the boot EFI carries the kKextBuild=36
-# driver with the 256-entry OID sysctl table (139/256 OIDs live, adding five
-# read-only SMU13 ThrottlerStatus OIDs) and the two read-only STAPM telemetry
-# sysctls; the gated power-limit transmit path is still not compiled in
-# (`powerLimitApply` absent from the image).
-PHX_BRINGUP_BINARY_SHA256 = '45ece1382692e0cded391ada41418536f3b1a0ff1170ca948ab2ade004606ed0'
+# Item 271 / NullArc v0.13.0 live baseline (rebooted 2026-12-23 20:04:14 CST,
+# running cleanly through Wave 16/17/17B/18A): the boot EFI carries the
+# kKextBuild=36 driver with the 256-entry OID sysctl table (181/256 OIDs live),
+# the five read-only SMU13 ThrottlerStatus OIDs, the two read-only SMU13 STAPM
+# telemetry sysctls and the Item 267 nine read-only SMU13 STT sysctls. Item 268
+# adds the 12 KiB static log ring (root-only selector 114 op 1 without
+# phxdebug=1), the Refusal::Pt page-table refusal accounting and the
+# Space::prepareRange clamp fix. The gated power-limit transmit path is still
+# not compiled in (`powerLimitApply` absent from the image).
+PHX_BRINGUP_BINARY_SHA256 = '16285f464e8998fa914344c4f4014e8c299eecbaa32d003fdd5365829e30474d'
 PHX_BRINGUP_INFO_PLIST_SHA256 = 'ed2932efc0bec7ed2cf3610802d549a8e7bc8eccc576d23d3b949a83e8f26070'
 PHX_BRINGUP_CODE_RESOURCES_SHA256 = '6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b'
+PHX_BRINGUP_UUID_BYTES = bytes.fromhex('2B1E2E5BBDD73BDEB256EC5FCB62DC83')
 PHX_BRINGUP_TELEMETRY_SYMBOLS = (b'phx_pm_stapm_opn_mw', b'phx_pm_stapm_cur_mw')
 PHX_BRINGUP_THROTTLER_SYMBOLS = (
     b'phx_pm_throttler_mask_seen',
@@ -85,6 +90,21 @@ PHX_BRINGUP_THROTTLER_SYMBOLS = (
     b'phx_pm_edc_gfx_consec',
     b'phx_pm_edc_gfx_max_consec',
 )
+PHX_BRINGUP_STT_SYMBOLS = (
+    b'phx_pm_vdd_tdc', b'phx_pm_soc_tdc', b'phx_pm_vdd_edc', b'phx_pm_soc_edc',
+    b'phx_pm_skin_temp', b'phx_pm_device_state', b'phx_pm_cur_temp',
+    b'phx_pm_filter_alpha', b'phx_pm_avg_socket_mw',
+)
+PHX_BRINGUP_LOG_RING_SYMBOLS = (
+    b'__ZN22IOAccelPhxNativeClient12doDbgLogRingEP25IOExternalMethodArguments',
+    b'_phx_log_ring_get_info',
+    b'_phx_log_ring_read',
+)
+PHX_BRINGUP_REFUSAL_MARKERS = (
+    b'page-table budget', b'page-table chunk allocation', b'page-table chunk map',
+    b'BoTable10logRefusal',
+)
+PHX_BRINGUP_PREPARE_RANGE_SYMBOL = b'__ZN3phx2vm5Space12prepareRangeEyyj'
 PHX_BRINGUP_OID_TABLE_MARKER = b'phx_os_iokit: sysctl OID table rejected'
 
 WAVE3_BOOT_ARGS = (
@@ -415,7 +435,7 @@ def validate_card_reader_bundles(oc):
 
 
 def validate_phx_sensor_bundles(oc):
-    """Pin the Wave 14E live-verified PhxBringup/SMCPhxSensor binaries and the read-only sensor contract."""
+    """Pin the Item 271 / NullArc v0.13.0 live-verified PhxBringup/SMCPhxSensor binaries and the read-only sensor contract."""
     for relative, digest in SMC_PHX_SENSOR_HASHES.items():
         assert hashlib.sha256((Path(oc) / 'Kexts' / relative).read_bytes()).hexdigest() == digest, \
             ('SMCPhxSensor live-verified hash mismatch', relative)
@@ -436,22 +456,35 @@ def validate_phx_sensor_bundles(oc):
     with (Path(oc) / 'Kexts' / SMC_PHX_SENSOR_BUNDLE / 'Contents/MacOS/SMCPhxSensor').open('rb') as stream:
         assert struct.unpack('<II', stream.read(8)) == (0xFEEDFACF, 0x01000007), 'expected x86_64 Mach-O'
     bringup = Path(oc) / 'Kexts/PhxBringup.kext/Contents/MacOS/PhxBringup'
-    assert hashlib.sha256(bringup.read_bytes()).hexdigest() == PHX_BRINGUP_BINARY_SHA256, \
-        'PhxBringup binary drifted from the live-verified Wave 9B build (UUID 3D16E706)'
+    image = bringup.read_bytes()
+    assert hashlib.sha256(image).hexdigest() == PHX_BRINGUP_BINARY_SHA256, \
+        'PhxBringup binary drifted from the live-verified NullArc v0.13.0 build (UUID 2B1E2E5B)'
     for relative, digest in (
         ('PhxBringup.kext/Contents/Info.plist', PHX_BRINGUP_INFO_PLIST_SHA256),
         ('PhxBringup.kext/Contents/_CodeSignature/CodeResources', PHX_BRINGUP_CODE_RESOURCES_SHA256),
     ):
         assert hashlib.sha256((Path(oc) / 'Kexts' / relative).read_bytes()).hexdigest() == digest, \
             ('PhxBringup bundle hash mismatch', relative)
+    assert image.count(PHX_BRINGUP_UUID_BYTES) == 1, \
+        'PhxBringup Mach-O UUID must be 2B1E2E5B-BDD7-3BDE-B256-EC5FCB62DC83'
     # Read-only telemetry contract: the two STAPM sysctls, the five SMU13
-    # ThrottlerStatus OIDs and the 256-entry OID sysctl table ship, the gated
-    # power-limit transmit path does not.
-    image = bringup.read_bytes()
+    # ThrottlerStatus OIDs, the nine SMU13 STT sysctls and the 256-entry OID
+    # sysctl table ship, the gated power-limit transmit path does not.
     for symbol in PHX_BRINGUP_TELEMETRY_SYMBOLS:
         assert symbol in image, ('PhxBringup telemetry sysctl missing from image', symbol.decode())
     for symbol in PHX_BRINGUP_THROTTLER_SYMBOLS:
         assert symbol in image, ('PhxBringup SMU13 throttler OID missing from image', symbol.decode())
+    for symbol in PHX_BRINGUP_STT_SYMBOLS:
+        assert symbol in image, ('PhxBringup SMU13 STT sysctl missing from image', symbol.decode())
+    # Item 268: 12 KiB static log ring (root-only selector 114 op 1 without
+    # phxdebug=1), Refusal::Pt page-table refusal accounting and the
+    # Space::prepareRange clamp fix.
+    for symbol in PHX_BRINGUP_LOG_RING_SYMBOLS:
+        assert symbol in image, ('PhxBringup 12 KiB log ring symbol missing from image', symbol.decode())
+    for marker in PHX_BRINGUP_REFUSAL_MARKERS:
+        assert marker in image, ('PhxBringup Refusal::Pt accounting marker missing from image', marker.decode())
+    assert PHX_BRINGUP_PREPARE_RANGE_SYMBOL in image, \
+        'PhxBringup Space::prepareRange clamp fix missing from image'
     assert PHX_BRINGUP_OID_TABLE_MARKER in image, 'PhxBringup 256-entry OID sysctl table missing from image'
     assert b'powerLimitApply' not in image, 'the gated power-limit transmit path must not be compiled in'
 
