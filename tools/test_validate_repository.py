@@ -248,7 +248,7 @@ class RepositoryBaselineTests(unittest.TestCase):
         from validate_repository import PHX_BRINGUP_BINARY_SHA256, PHX_BRINGUP_THROTTLER_SYMBOLS
         self.assertEqual(
             PHX_BRINGUP_BINARY_SHA256,
-            '45ece1382692e0cded391ada41418536f3b1a0ff1170ca948ab2ade004606ed0',
+            '16285f464e8998fa914344c4f4014e8c299eecbaa32d003fdd5365829e30474d',
         )
         self.assertEqual(len(PHX_BRINGUP_THROTTLER_SYMBOLS), 5)
         with tempfile.TemporaryDirectory() as directory:
@@ -260,6 +260,38 @@ class RepositoryBaselineTests(unittest.TestCase):
             bringup.write_bytes(bringup.read_bytes() + b'\0')
             with self.assertRaisesRegex(AssertionError, 'PhxBringup binary drifted'):
                 validate_phx_sensor_bundles(oc)
+
+    def test_phx_bringup_2b1e2e5b_v0130_is_pinned(self):
+        """Item 271 / NullArc v0.13.0: PhxBringup 2B1E2E5B (kKextBuild=36) with log ring, Refusal::Pt and 9 STT sysctls."""
+        from validate_repository import (
+            PHX_BRINGUP_LOG_RING_SYMBOLS, PHX_BRINGUP_PREPARE_RANGE_SYMBOL,
+            PHX_BRINGUP_REFUSAL_MARKERS, PHX_BRINGUP_STT_SYMBOLS, PHX_BRINGUP_UUID_BYTES,
+        )
+        self.assertEqual(PHX_BRINGUP_UUID_BYTES.hex().upper(), '2B1E2E5BBDD73BDEB256EC5FCB62DC83')
+        self.assertEqual(len(PHX_BRINGUP_STT_SYMBOLS), 9)
+        self.assertEqual(len(PHX_BRINGUP_LOG_RING_SYMBOLS), 3)
+        self.assertEqual(len(PHX_BRINGUP_REFUSAL_MARKERS), 4)
+        self.assertEqual(PHX_BRINGUP_PREPARE_RANGE_SYMBOL, b'__ZN3phx2vm5Space12prepareRangeEyyj')
+        image = (self.oc / 'Kexts/PhxBringup.kext/Contents/MacOS/PhxBringup').read_bytes()
+        self.assertEqual(image.count(PHX_BRINGUP_UUID_BYTES), 1)
+        for symbol in PHX_BRINGUP_STT_SYMBOLS:
+            self.assertIn(symbol, image)
+        for symbol in PHX_BRINGUP_LOG_RING_SYMBOLS:
+            self.assertIn(symbol, image)
+        for marker in PHX_BRINGUP_REFUSAL_MARKERS:
+            self.assertIn(marker, image)
+        self.assertIn(PHX_BRINGUP_PREPARE_RANGE_SYMBOL, image)
+        self.assertNotIn(b'powerLimitApply', image)
+        with tempfile.TemporaryDirectory() as directory:
+            oc = Path(directory)
+            shutil.copytree(self.oc / 'Kexts' / SMC_PHX_SENSOR_BUNDLE, oc / 'Kexts' / SMC_PHX_SENSOR_BUNDLE)
+            shutil.copytree(self.oc / 'Kexts/PhxBringup.kext', oc / 'Kexts/PhxBringup.kext')
+            bringup = oc / 'Kexts/PhxBringup.kext/Contents/MacOS/PhxBringup'
+            data = bringup.read_bytes()
+            bringup.write_bytes(data.replace(PHX_BRINGUP_UUID_BYTES, b'\0' * len(PHX_BRINGUP_UUID_BYTES)))
+            with self.assertRaisesRegex(AssertionError, 'PhxBringup binary drifted'):
+                validate_phx_sensor_bundles(oc)
+            bringup.write_bytes(data)
 
 
 class RepositoryHygieneTests(unittest.TestCase):

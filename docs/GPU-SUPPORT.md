@@ -1,5 +1,16 @@
 # Radeon 780M 支持核查
 
+## 2026-12-24：Wave 18A / NullArc v0.13.0 实机基线（Item 271 EFI 同步）
+
+本机 Lenovo ThinkBook 16 G6+ AHP（`21LG`，Ryzen 7 8845H，Radeon 780M `1002:1900` rev `0x00cc`）在 macOS Tahoe 26.7.2（Build `25G332`，Darwin 25.6.0）上同步 **NullArc v0.13.0 / Wave 18A** 实机基线。EFI 侧 `PhxBringup.kext` 1.0.0 v2 更新为 `2B1E2E5B-BDD7-3BDE-B256-EC5FCB62DC83`（`kKextBuild=36`，二进制 SHA-256 `16285f46…30474d`，365,568 字节，CDHash `69312772…e437`，ad-hoc，`codesign --verify --deep --strict` PASS）：256 项 OID 表、实机 181/256 OID 在线；保留 2 个只读 SMU13 STAPM 与 5 个只读 SMU13 ThrottlerStatus sysctl，新增 Item 267 的 9 个只读 SMU13 STT sysctl；Item 268 新增 12 KiB 静态日志环（root-only selector 114 op 1，无需 `phxdebug=1`）、`Refusal::Pt` 页表拒绝计数与 `Space::prepareRange` 夹紧修复；GFXOFF 默认关闭，`powerLimitApply` 仍未编译。该构建自 2026-12-23 20:04:14 CST 重启起在线，经 Wave 16/17/17B/18A 稳定运行。
+
+与 `SMCPhxSensor.kext` 1.2.1（`C2B91AF3-E3A0-359F-AEF8-24EC9407E111`，0 `wrmsr`，11 个 SMC 键 + 双风扇 `FNum=2`）、`PhxCPPC.kext` 1.0.4（`48ED9675-DE9A-37A8-915A-0607C3D7415E`，运行时 ACPI PMF 守卫 + OEM DYTC 白名单 `{1=DUAP, 2=DUPF, 3=DUBT}`）、`NMTrust.kext` 1.0.0（`E5E800F4-1D9D-3636-95B5-68C2C8EA5672`）、355 字节纯净 `SSDT-DYTC-50W.aml`（`820a095a…dcec70`）及开机持久化 `DUPF`（`phx-power-tune` `DYTC_BOOT_MODE=dupf` → 单次 `reassert=2`）配合。
+
+- Wave 18A 重启后 780M 实机验收 **PASS**：32/32 runs、64/64 gates、0 faults。
+- Stage 3 重启后只读验收 **PASS**：9 个只读 SMU13 STT sysctl 与 60 s 波形、`phx_log_dump` `PHL1` 日志环（`--max <= 21`）、`debug.phx_mem_ref_pt=0`、8 项故障计数全 0、`WindowServer` PID 204 稳定、`disk0s1` `Mounted: No`。
+- 用户态基线（不在本 EFI 仓库内）：`NVMTLDriver.bundle` UUID `31D420D2`、`libnullarc_air_nir.dylib` UUID `E9C202C9`、`PhxAccel.kext` 0.3 UUID `FCEA4C07`、`NMTrustList.kext`、Mesa RADV Vulkan 库、GPU 固件 / `mesboot`、`/Library/Application Support/Nullarc/phx_log_dump` CLI 与可选电源持久化 LaunchDaemon。
+- 仍未验证：完整系统 S3/S0ix 睡眠与休眠、外接 HDMI/USB-C 显示输出、VCN 硬件解码/编码、FairPlay / Apple DRM 播放、复杂 Metal 计算边界；以上结论不适用于其他 780M 机型、其他 BIOS 或其他 macOS 版本。
+
 ## 2026-12-23：Wave 14E / NullArc v0.12.0 实机基线（延续 2026-12-02 Radeon 780M NullArc 加速现状）
 
 本机 Lenovo ThinkBook 16 G6+ AHP（`21LG`，Ryzen 7 8845H，Radeon 780M `1002:1900` rev `0x00cc`）已安装并运行 macOS Tahoe 26.7.2（Build `25G332`，Darwin 25.6.0）。2026-12-23 Wave 14E / NullArc v0.12.0 实机验收使用 nullarc 的 `PhxBringup.kext` 1.0.0 v2（`kKextBuild=36`，UUID `3D16E706-5862-353A-A7DF-1F43353C160E`，二进制 SHA-256 `45ece138…606ed0`，256 项 OID 表、实机 139/256 OID 在线，新增 5 个只读 SMU13 ThrottlerStatus OID，并保留两个只读 SMU13 STAPM sysctl），并与 `SMCPhxSensor.kext` 1.2.1（`C2B91AF3-E3A0-359F-AEF8-24EC9407E111`，0 `wrmsr`，4 字节 `flt ` `PCPG`/`PG0R`，`TG0D`/`TG0P`，双 ThinkBook EC 风扇 `FNum=2`，空闲 0 RPM 稳定）、`PhxCPPC.kext` 1.0.4（nullarc #21/#196 AMD CPPC/EPP sysctls + 运行时 ACPI PMF 守卫 `VPC0.DYTC` + `ALIB(0x0C)`，缓存 `dytc_status`，`ECE7997D-762A-3F75-A707-2724A2841753`）、`NMTrust.kext` 1.0.0（UUID `E5E800F4`）配合。在 macOS 侧安装 NullArc 用户态组件后取得以下实机状态。
