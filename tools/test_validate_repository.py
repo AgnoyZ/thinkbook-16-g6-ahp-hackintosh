@@ -222,16 +222,16 @@ class RepositoryBaselineTests(unittest.TestCase):
                 validate_phx_sensor_bundles(oc)
 
     def test_phx_cppc_1_0_4_is_pinned(self):
-        """Item 267: PhxCPPC 1.0.4 48ED9675 keeps the runtime PMF guard, cached dytc_status and OEM DYTC whitelist."""
+        """Pin the live-verified Zero-Daemon PhxCPPC build and rescue switches."""
         from validate_repository import (
             PHX_CPPC_CACHE_MARKER, PHX_CPPC_DYTC_MODE_MARKER, PHX_CPPC_HASHES,
             PHX_CPPC_PMF_SYMBOLS, PHX_CPPC_UUID_BYTES,
         )
         self.assertEqual(
             PHX_CPPC_HASHES['PhxCPPC.kext/Contents/MacOS/PhxCPPC'],
-            '01c341e718e3c78b27e88fe49edc5537044dd0bf57601cd4ee49f1fa07c428fd',
+            '2232f53f176bd0de059b7f7f7316ef2b43316eed1d608626cdf24743330a2bce',
         )
-        self.assertEqual(PHX_CPPC_UUID_BYTES.hex().upper(), '48ED9675DE9A37A8915A0607C3D7415E')
+        self.assertEqual(PHX_CPPC_UUID_BYTES.hex().upper(), '4A5E4140823F3FEE86449B7F8A9AAF40')
         self.assertEqual(PHX_CPPC_DYTC_MODE_MARKER, b'DUPF')
         self.assertEqual(len(PHX_CPPC_PMF_SYMBOLS), 6)
         self.assertIn(b'5000 ms', PHX_CPPC_CACHE_MARKER)
@@ -248,7 +248,7 @@ class RepositoryBaselineTests(unittest.TestCase):
         from validate_repository import PHX_BRINGUP_BINARY_SHA256, PHX_BRINGUP_THROTTLER_SYMBOLS
         self.assertEqual(
             PHX_BRINGUP_BINARY_SHA256,
-            '16285f464e8998fa914344c4f4014e8c299eecbaa32d003fdd5365829e30474d',
+            '2b45df32c00ca08e6c878ef3a319da2c5e7c4e51807a1939fa4fe337a6faa571',
         )
         self.assertEqual(len(PHX_BRINGUP_THROTTLER_SYMBOLS), 5)
         with tempfile.TemporaryDirectory() as directory:
@@ -261,16 +261,17 @@ class RepositoryBaselineTests(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, 'PhxBringup binary drifted'):
                 validate_phx_sensor_bundles(oc)
 
-    def test_phx_bringup_2b1e2e5b_v0130_is_pinned(self):
-        """Item 271 / NullArc v0.13.0: PhxBringup 2B1E2E5B (kKextBuild=36) with log ring, Refusal::Pt and 9 STT sysctls."""
+    def test_phx_bringup_zero_daemon_is_pinned(self):
+        """Pin the live-verified Zero-Daemon PhxBringup payload and VCN contract."""
         from validate_repository import (
             PHX_BRINGUP_LOG_RING_SYMBOLS, PHX_BRINGUP_PREPARE_RANGE_SYMBOL,
-            PHX_BRINGUP_REFUSAL_MARKERS, PHX_BRINGUP_STT_SYMBOLS, PHX_BRINGUP_UUID_BYTES,
+            PHX_BRINGUP_REFUSAL_MARKERS, PHX_BRINGUP_STT_SYMBOLS, PHX_BRINGUP_UUID_BYTES, PHX_BRINGUP_VCN_MARKERS,
         )
-        self.assertEqual(PHX_BRINGUP_UUID_BYTES.hex().upper(), '2B1E2E5BBDD73BDEB256EC5FCB62DC83')
+        self.assertEqual(PHX_BRINGUP_UUID_BYTES.hex().upper(), '1960EE007D8137678163CD87DF22F9B0')
         self.assertEqual(len(PHX_BRINGUP_STT_SYMBOLS), 9)
         self.assertEqual(len(PHX_BRINGUP_LOG_RING_SYMBOLS), 3)
         self.assertEqual(len(PHX_BRINGUP_REFUSAL_MARKERS), 4)
+        self.assertEqual(len(PHX_BRINGUP_VCN_MARKERS), 3)
         self.assertEqual(PHX_BRINGUP_PREPARE_RANGE_SYMBOL, b'__ZN3phx2vm5Space12prepareRangeEyyj')
         image = (self.oc / 'Kexts/PhxBringup.kext/Contents/MacOS/PhxBringup').read_bytes()
         self.assertEqual(image.count(PHX_BRINGUP_UUID_BYTES), 1)
@@ -279,6 +280,8 @@ class RepositoryBaselineTests(unittest.TestCase):
         for symbol in PHX_BRINGUP_LOG_RING_SYMBOLS:
             self.assertIn(symbol, image)
         for marker in PHX_BRINGUP_REFUSAL_MARKERS:
+            self.assertIn(marker, image)
+        for marker in PHX_BRINGUP_VCN_MARKERS:
             self.assertIn(marker, image)
         self.assertIn(PHX_BRINGUP_PREPARE_RANGE_SYMBOL, image)
         self.assertNotIn(b'powerLimitApply', image)

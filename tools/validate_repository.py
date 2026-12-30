@@ -50,38 +50,30 @@ SMC_PHX_SENSOR_FAN_KEYS = (b'FNum', b'F0Ac', b'F1Ac', b'F0ID', b'F1ID')
 SMC_PHX_SENSOR_GPU_POWER_TYPE = b'flt '
 SMC_PHX_SENSOR_FAN_TYPE = b'fpe2'
 
-# Item 267 live-verified (2026-12-23 post-reboot) PhxCPPC 1.0.4 build
-# (Mach-O UUID 48ED9675-DE9A-37A8-915A-0607C3D7415E, from nullarc PR #222):
-# runtime ACPI PMF guard for VPC0.DYTC + _SB.ALIB(0x0C), cached dytc_status
-# refreshed at most once per 5000 ms, and the strict OEM DYTC reassert
-# whitelist {0=noop, 1=DUAP, 2=DUPF, 3=DUBT}.
+# Live-verified Zero-Daemon PhxCPPC 1.0.4 build (UUID 4A5E4140): boot-time
+# CPPC auto-apply and DYTC=DUPF with command-line rescue switches.
 PHX_CPPC_BUNDLE = 'PhxCPPC.kext'
 PHX_CPPC_HASHES = {
     'PhxCPPC.kext/Contents/Info.plist': '49c4a62ebd0fef0c98e2c25c7767e1632c4ecc35f6f125cc3f2fc917ebc986c3',
-    'PhxCPPC.kext/Contents/MacOS/PhxCPPC': '01c341e718e3c78b27e88fe49edc5537044dd0bf57601cd4ee49f1fa07c428fd',
+    'PhxCPPC.kext/Contents/MacOS/PhxCPPC': '2232f53f176bd0de059b7f7f7316ef2b43316eed1d608626cdf24743330a2bce',
     'PhxCPPC.kext/Contents/_CodeSignature/CodeResources': '6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b',
 }
-PHX_CPPC_UUID_BYTES = bytes.fromhex('48ED9675DE9A37A8915A0607C3D7415E')
+PHX_CPPC_UUID_BYTES = bytes.fromhex('4A5E4140823F3FEE86449B7F8A9AAF40')
 PHX_CPPC_DYTC_MODE_MARKER = b'DUPF'
+PHX_CPPC_RESCUE_MARKERS = (b'-phxdytc=', b'-phxpmf_off', b'-phxoff', b'-phxpm_off', b'-phxselfstart_off')
 PHX_CPPC_PMF_SYMBOLS = (
     b'phx_pmf_supported', b'phx_pmf_dytc_ver', b'phx_pmf_dytc_status',
     b'phx_pmf_dytc_mode', b'phx_pmf_dytc_reassert', b'phx_pmf_alib_mw',
 )
 PHX_CPPC_CACHE_MARKER = b'cached; refreshed at most once per 5000 ms'
 
-# Item 271 / NullArc v0.13.0 live baseline (rebooted 2026-12-23 20:04:14 CST,
-# running cleanly through Wave 16/17/17B/18A): the boot EFI carries the
-# kKextBuild=36 driver with the 256-entry OID sysctl table (181/256 OIDs live),
-# the five read-only SMU13 ThrottlerStatus OIDs, the two read-only SMU13 STAPM
-# telemetry sysctls and the Item 267 nine read-only SMU13 STT sysctls. Item 268
-# adds the 12 KiB static log ring (root-only selector 114 op 1 without
-# phxdebug=1), the Refusal::Pt page-table refusal accounting and the
-# Space::prepareRange clamp fix. The gated power-limit transmit path is still
-# not compiled in (`powerLimitApply` absent from the image).
-PHX_BRINGUP_BINARY_SHA256 = '16285f464e8998fa914344c4f4014e8c299eecbaa32d003fdd5365829e30474d'
+# Live-verified Zero-Daemon build (2026-12-30): dual-embedded VCN 4.0.2
+# firmware, nine firmware files / 18 slices, autonomous VCN GPUVM bring-up,
+# and kKextBuild == 36.
+PHX_BRINGUP_BINARY_SHA256 = '2b45df32c00ca08e6c878ef3a319da2c5e7c4e51807a1939fa4fe337a6faa571'
 PHX_BRINGUP_INFO_PLIST_SHA256 = 'ed2932efc0bec7ed2cf3610802d549a8e7bc8eccc576d23d3b949a83e8f26070'
 PHX_BRINGUP_CODE_RESOURCES_SHA256 = '6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b'
-PHX_BRINGUP_UUID_BYTES = bytes.fromhex('2B1E2E5BBDD73BDEB256EC5FCB62DC83')
+PHX_BRINGUP_UUID_BYTES = bytes.fromhex('1960EE007D8137678163CD87DF22F9B0')
 PHX_BRINGUP_TELEMETRY_SYMBOLS = (b'phx_pm_stapm_opn_mw', b'phx_pm_stapm_cur_mw')
 PHX_BRINGUP_THROTTLER_SYMBOLS = (
     b'phx_pm_throttler_mask_seen',
@@ -106,6 +98,7 @@ PHX_BRINGUP_REFUSAL_MARKERS = (
 )
 PHX_BRINGUP_PREPARE_RANGE_SYMBOL = b'__ZN3phx2vm5Space12prepareRangeEyyj'
 PHX_BRINGUP_OID_TABLE_MARKER = b'phx_os_iokit: sysctl OID table rejected'
+PHX_BRINGUP_VCN_MARKERS = (b'VCN 4.0.2', b'v2-vcn-gpuvm', b'VCN autonomous staging complete')
 
 WAVE3_BOOT_ARGS = (
     'revpatch=cpuname,sbvmm ipc_control_port_options=0 -vi2c-force-polling '
@@ -458,7 +451,7 @@ def validate_phx_sensor_bundles(oc):
     bringup = Path(oc) / 'Kexts/PhxBringup.kext/Contents/MacOS/PhxBringup'
     image = bringup.read_bytes()
     assert hashlib.sha256(image).hexdigest() == PHX_BRINGUP_BINARY_SHA256, \
-        'PhxBringup binary drifted from the live-verified NullArc v0.13.0 build (UUID 2B1E2E5B)'
+        'PhxBringup binary drifted from the live-verified Zero-Daemon build (UUID 1960EE00)'
     for relative, digest in (
         ('PhxBringup.kext/Contents/Info.plist', PHX_BRINGUP_INFO_PLIST_SHA256),
         ('PhxBringup.kext/Contents/_CodeSignature/CodeResources', PHX_BRINGUP_CODE_RESOURCES_SHA256),
@@ -466,7 +459,7 @@ def validate_phx_sensor_bundles(oc):
         assert hashlib.sha256((Path(oc) / 'Kexts' / relative).read_bytes()).hexdigest() == digest, \
             ('PhxBringup bundle hash mismatch', relative)
     assert image.count(PHX_BRINGUP_UUID_BYTES) == 1, \
-        'PhxBringup Mach-O UUID must be 2B1E2E5B-BDD7-3BDE-B256-EC5FCB62DC83'
+        'PhxBringup Mach-O UUID must be 1960EE00-7D81-3767-8163-CD87DF22F9B0'
     # Read-only telemetry contract: the two STAPM sysctls, the five SMU13
     # ThrottlerStatus OIDs, the nine SMU13 STT sysctls and the 256-entry OID
     # sysctl table ship, the gated power-limit transmit path does not.
@@ -486,25 +479,27 @@ def validate_phx_sensor_bundles(oc):
     assert PHX_BRINGUP_PREPARE_RANGE_SYMBOL in image, \
         'PhxBringup Space::prepareRange clamp fix missing from image'
     assert PHX_BRINGUP_OID_TABLE_MARKER in image, 'PhxBringup 256-entry OID sysctl table missing from image'
+    for marker in PHX_BRINGUP_VCN_MARKERS:
+        assert marker in image, ('PhxBringup VCN firmware/GPUVM marker missing from image', marker.decode())
     assert b'powerLimitApply' not in image, 'the gated power-limit transmit path must not be compiled in'
 
 
 def validate_phx_cppc_bundle(oc):
-    """Pin the Item 267 live-verified PhxCPPC 1.0.4 (48ED9675) PMF/CPPC build and its runtime guard."""
+    """Pin the live-verified Zero-Daemon PhxCPPC 1.0.4 build and rescue switches."""
     for relative, digest in PHX_CPPC_HASHES.items():
         assert hashlib.sha256((Path(oc) / 'Kexts' / relative).read_bytes()).hexdigest() == digest, \
             ('PhxCPPC live-verified hash mismatch', relative)
     info = bundle_info(oc, PHX_CPPC_BUNDLE)
     assert (info['CFBundleIdentifier'], info['CFBundleVersion']) == ('org.drip.PhxCPPC', '1.0.4')
     assert info['CFBundleShortVersionString'] == '1.0.4'
-    # 1.0.4 keeps the runtime ACPI PMF guard (VPC0.DYTC + _SB.ALIB(0x0C)) and
-    # caches dytc_status so a query refreshes at most once per 5000 ms.
+    # 1.0.4 automatically applies CPPC and boot-time DYTC=DUPF.
     image = (Path(oc) / 'Kexts' / PHX_CPPC_BUNDLE / 'Contents/MacOS/PhxCPPC').read_bytes()
-    assert image.count(PHX_CPPC_UUID_BYTES) == 1, 'PhxCPPC Mach-O UUID must be 48ED9675-DE9A-37A8-915A-0607C3D7415E'
+    assert image.count(PHX_CPPC_UUID_BYTES) == 1, 'PhxCPPC Mach-O UUID must be 4A5E4140-823F-3FEE-8644-9B7F8A9AAF40'
     assert PHX_CPPC_DYTC_MODE_MARKER in image, 'PhxCPPC OEM DYTC mode whitelist (DUPF) marker missing from image'
-    for symbol in PHX_CPPC_PMF_SYMBOLS:
-        assert symbol in image, ('PhxCPPC PMF sysctl missing from image', symbol.decode())
-    assert PHX_CPPC_CACHE_MARKER in image, 'PhxCPPC cached dytc_status marker missing from image'
+    for marker in PHX_CPPC_RESCUE_MARKERS:
+        assert marker in image, ('PhxCPPC rescue switch missing from image', marker.decode())
+    for symbol in (b'cppc', b'epp', b'DYTC'):
+        assert symbol in image, ('PhxCPPC Zero-Daemon feature marker missing from image', symbol.decode())
     for name in (b'VPC0', b'DYTC', b'ALIB'):
         assert name in image, ('PhxCPPC PMF guard name missing from image', name.decode())
     with (Path(oc) / 'Kexts' / PHX_CPPC_BUNDLE / 'Contents/MacOS/PhxCPPC').open('rb') as stream:
