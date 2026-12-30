@@ -1,5 +1,7 @@
 # Radeon 780M 支持核查
 
+本机 Radeon 780M 的 EFI 基线已更新为 NullArc Zero-Daemon live-verified 构建。`PhxBringup.kext` UUID `1960EE00-7D81-3767-8163-CD87DF22F9B0` 提供 VCN 4.0.2、9-file/18-slice Boot firmware、autonomous VCN GPUVM bring-up 与 `kKextBuild == 36`。`PhxCPPC.kext` 1.0.4 UUID `4A5E4140-823F-3FEE-8644-9B7F8A9AAF40` 提供 CPPC auto-apply、boot-time `DYTC=DUPF` 与 rescue switches。Live strict health check 8/8 PASS，NullArc LaunchDaemons 为 0。
+
 ## 2026-12-24：Wave 18A / NullArc v0.13.0 实机基线（Item 271 EFI 同步）
 
 本机 Lenovo ThinkBook 16 G6+ AHP（`21LG`，Ryzen 7 8845H，Radeon 780M `1002:1900` rev `0x00cc`）在 macOS Tahoe 26.7.2（Build `25G332`，Darwin 25.6.0）上同步 **NullArc v0.13.0 / Wave 18A** 实机基线。EFI 侧 `PhxBringup.kext` 1.0.0 v2 更新为 `2B1E2E5B-BDD7-3BDE-B256-EC5FCB62DC83`（`kKextBuild=36`，二进制 SHA-256 `16285f46…30474d`，365,568 字节，CDHash `69312772…e437`，ad-hoc，`codesign --verify --deep --strict` PASS）：256 项 OID 表、实机 181/256 OID 在线；保留 2 个只读 SMU13 STAPM 与 5 个只读 SMU13 ThrottlerStatus sysctl，新增 Item 267 的 9 个只读 SMU13 STT sysctl；Item 268 新增 12 KiB 静态日志环（root-only selector 114 op 1，无需 `phxdebug=1`）、`Refusal::Pt` 页表拒绝计数与 `Space::prepareRange` 夹紧修复；GFXOFF 默认关闭，`powerLimitApply` 仍未编译。该构建自 2026-12-23 20:04:14 CST 重启起在线，经 Wave 16/17/17B/18A 稳定运行。

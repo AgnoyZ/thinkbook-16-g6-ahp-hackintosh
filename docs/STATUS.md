@@ -1,5 +1,12 @@
 # 测试记录
 
+## 2026-12-30 — NullArc Zero-Daemon EFI sync
+
+- Live-verified `PhxBringup.kext` UUID `1960EE00-7D81-3767-8163-CD87DF22F9B0`, SHA-256 `2b45df32c00ca08e6c878ef3a319da2c5e7c4e51807a1939fa4fe337a6faa571`, CDHash `d458f45e1aea1426409ace476576b26b5ed360e1`; `PhxCPPC.kext` 1.0.4 UUID `4A5E4140-823F-3FEE-8644-9B7F8A9AAF40`, SHA-256 `2232f53f176bd0de059b7f7f7316ef2b43316eed1d608626cdf24743330a2bce`, CDHash `cd8d950aeb448e1094dde8968895c10a0e809fb8`.
+- PhxBringup bundles dual-embedded VCN and 9-file/18-slice Boot firmware, autonomous VCN GPUVM bring-up, and `kKextBuild == 36`. PhxCPPC auto-applies CPPC (`enable=1`, `epp=128`, `max=160`) and boot-time DYTC DUPF `0x2B00`, with rescue switches. `SMCPhxSensor` 1.2.1, `NMTrust` 1.0.0, and `SSDT-DYTC-50W.aml` remain live-verified companions.
+- Live check `nullarc_health_check.py --strict` passed 8/8, with zero NullArc LaunchDaemons and zero GPU/VCN/SMC/PMF faults. Microsoft/Lenovo assets and live `Misc.Debug` plist differences were excluded. The sanitized repository config remains unchanged.
+- Offline signature, UUID and SHA-256 checks passed. No deployment or merge was performed.
+
 ## 2026-12-24：Item 271 / NullArc v0.13.0 实机基线同步——`PhxBringup.kext` `2B1E2E5B`（`kKextBuild=36`）（已同步仓库）
 
 - 目标：把 2026-12-23 20:04:14 CST 重启后实机验收并持续运行至 Wave 16/17/17B/18A 的 `PhxBringup.kext`（nullarc PR #218/#219 + PR #222，Mach-O UUID `2B1E2E5B-BDD7-3BDE-B256-EC5FCB62DC83`，`kKextBuild=36`）同步进仓库，并记录 **NullArc v0.13.0 / Wave 18A** 实机基线；`config.plist` 与全部其他 EFI 组件不改动。
